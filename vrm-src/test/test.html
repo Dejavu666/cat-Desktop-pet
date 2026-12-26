@@ -1,0 +1,17 @@
+﻿<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#b9c4d0;width:100%;height:100%;overflow:hidden}</style></head><body>
+<script src="../../www/vrm-pet.bundle.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const model = q.get('m') || '07.vrm', steps = +(q.get('n') || 40), v = +(q.get('v') || 300), dir = q.get('d') === 'l' ? -1 : 1;
+window.__done = false; window.__err = '';
+(async () => {
+  try {
+    await VrmPet.load(model);
+    let x = +(q.get('x0')||(dir > 0 ? 300 : 600)), y = 400;
+    for (let i = 0; i < steps; i++) { x += dir * v / 60; VrmPet.frame({dt: 1/60, x, y, scale: +(q.get('s')||1.2), yawDeg: q.get('yaw')===null?undefined:+q.get('yaw'), lookX: x + dir*200, lookY: y - 50}); }
+    document.title = 'done';
+  } catch (e) { window.__err = String(e && e.stack || e); document.title = 'err'; document.body.insertAdjacentHTML('beforeend','<pre>'+window.__err+'</pre>'); }
+})();
+</script></body></html>
+
+

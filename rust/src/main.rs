@@ -118,11 +118,49 @@ fn build_tray_menu(settings: &Settings) -> (Menu, MenuIds) {
     (menu, ids)
 }
 
+fn urlencoding_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Some(v) = std::str::from_utf8(&b[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn create_protocol_handler(
 ) -> impl Fn(wry::WebViewId<'_>, wry::http::Request<Vec<u8>>) -> Response<std::borrow::Cow<'static, [u8]>>
 {
     |_id, req| {
         let path = req.uri().path();
+        // VRM pet models live next to the exe: <data dir>/vrm/*.vrm (user-provided, never embedded).
+        if let Some(name) = path.strip_prefix("/vrm/") {
+            let decoded = urlencoding_decode(name);
+            let ok = decoded.to_lowercase().ends_with(".vrm") && !decoded.contains('/') && !decoded.contains('\\') && !decoded.contains("..");
+            if ok {
+                let file = config::resolve_data_dir().join("vrm").join(&decoded);
+                if let Ok(bytes) = std::fs::read(&file) {
+                    return Response::builder()
+                        .status(StatusCode::OK)
+                        .header("Content-Type", "application/octet-stream")
+                        .header("Access-Control-Allow-Origin", "*")
+                        .body(std::borrow::Cow::Owned(bytes))
+                        .unwrap();
+                }
+            }
+            return Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .body(std::borrow::Cow::Borrowed(&b"VRM not found"[..]))
+                .unwrap();
+        }
         if let Some(asset) = assets::get_web_asset(path) {
             Response::builder()
                 .status(StatusCode::OK)
@@ -168,6 +206,7 @@ fn push_panel_state(wv: &WebView, settings: &Settings) {
         "settings": settings,
         "monitors": platform::monitor_list_json(),
         "autoStart": config::get_autostart_enabled(),
+        "vrmModels": config::list_vrm_models(),
     });
     if let Ok(s) = serde_json::to_string(&st) {
         let _ = wv.evaluate_script(&format!("window.__panelState&&window.__panelState({})", s));
@@ -582,6 +621,10 @@ fn main() {
                                 show_quick_panel(&panel_win, &panel_wv, &settings, &mut panel_opened_at);
                             }
                             log_line(&log_path, "PET READY! Overlay shown & click-through.");
+                        }
+                        Some("log") => {
+                            let msg = v.get("msg").and_then(|x| x.as_str()).unwrap_or("");
+                            log_line(&log_path, &format!("[js] {}", msg.chars().take(400).collect::<String>()));
                         }
                         Some("yarn") => {
                             let r = v.get("r").and_then(|x| x.as_f64()).unwrap_or(0.0);

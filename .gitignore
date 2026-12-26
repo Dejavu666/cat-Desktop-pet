@@ -28,3 +28,9 @@ snap_*.png
 preview_*.png
 _stress*.js
 _test*.ps1
+
+# VRM bundle build tooling
+vrm-src/node_modules/
+vrm-src/test/*.vrm
+vrm-src/*.cjs
+

@@ -45,7 +45,47 @@
     showBones: false,
     visible: true,
     cursorOffset: 22,
+    petKind: 'cat', // 'cat' | 'vrm' (VRM = bò bốn chân, model đọc từ data/vrm)
+    vrmModel: '',
   };
+
+  // ------------------------------------------------------------------ VRM pet (bò bốn chân)
+  const vrmState = { loading: false, loaded: '', scriptReady: false, scriptLoading: false, failed: false };
+  function vlog(m) { try { if (window.petAPI && window.petAPI.log) window.petAPI.log('vrm: ' + m); } catch (_) {} }
+  window.addEventListener('error', (e) => vlog('JS error: ' + e.message + ' @' + (e.filename||'') + ':' + e.lineno));
+  window.addEventListener('unhandledrejection', (e) => vlog('JS rejection: ' + (e.reason && e.reason.stack || e.reason)));
+  vlog('pet-app boot, petAPI.log ok');
+  function ensureVrmScript(cb) {
+    if (window.VrmPet) { vrmState.scriptReady = true; cb(); return; }
+    if (vrmState.scriptLoading) return;
+    vrmState.scriptLoading = true;
+    const s = document.createElement('script');
+    s.src = 'vrm-pet.bundle.js';
+    s.onload = () => { vrmState.scriptReady = true; vrmState.scriptLoading = false; vlog('bundle loaded'); cb(); };
+    s.onerror = () => { vrmState.scriptLoading = false; vrmState.failed = true; vlog('bundle FAILED to load'); };
+    document.head.appendChild(s);
+  }
+  function syncVrm() {
+    if (cfg.petKind !== 'vrm') {
+      if (window.VrmPet) window.VrmPet.show(false);
+      return;
+    }
+    ensureVrmScript(() => {
+      window.VrmPet.init();
+      const want = cfg.vrmModel;
+      if (!want) { vrmState.failed = true; return; }
+      if (vrmState.loaded === want || vrmState.loading) { window.VrmPet.show(cfg.visible); return; }
+      vrmState.loading = true;
+      vlog('loading ' + want);
+      window.VrmPet.load('vrm/' + encodeURIComponent(want))
+        .then((ok) => { if (ok) { vrmState.loaded = want; vrmState.failed = false; vlog('loaded ' + want); } window.VrmPet.show(cfg.visible); })
+        .catch((e) => { vrmState.failed = true; vlog('load error: ' + (e && e.stack || e)); })
+        .finally(() => { vrmState.loading = false; if (cfg.petKind === 'vrm' && cfg.vrmModel !== vrmState.loaded) syncVrm(); });
+    });
+  }
+  function vrmActive() {
+    return cfg.petKind === 'vrm' && !!window.VrmPet && window.VrmPet.ready && vrmState.loaded === cfg.vrmModel;
+  }
 
   // Screen bounds in physical desktop coordinates (updated by host for DPI accuracy)
   const screenMap = {
@@ -834,15 +874,26 @@
     const yarnFront = cfg.yarnEnabled && !yarnUnder && yarn.b.z * SE > c.y;
     if (cfg.yarnEnabled && !yarnFront) yarn.draw(ctx);
 
-    CatRig.draw(ctx, c.pose, {
-      x: c.x,
-      y: c.y,
-      scale: c.scale,
-      outline: cfg.showOutline,
-      shadow: cfg.showShadow,
-      debug: cfg.showBones,
-      view: [0, 0, W, H],
-    });
+    if (vrmActive()) {
+      window.VrmPet.frame({
+        dt,
+        x: c.x,
+        y: c.y,
+        scale: cfg.scale,
+        lookX: pointer.x,
+        lookY: pointer.y,
+      });
+    } else {
+      CatRig.draw(ctx, c.pose, {
+        x: c.x,
+        y: c.y,
+        scale: c.scale,
+        outline: cfg.showOutline,
+        shadow: cfg.showShadow,
+        debug: cfg.showBones,
+        view: [0, 0, W, H],
+      });
+    }
 
     if (cfg.yarnEnabled && yarnFront) yarn.draw(ctx);
 
@@ -920,6 +971,13 @@
       }
     }
     if (typeof next.cursorOffset === 'number') cfg.cursorOffset = clamp(next.cursorOffset, 0, 80);
+    vlog('applyConfig petKind=' + next.petKind + ' vrmModel=' + next.vrmModel);
+    if (typeof next.petKind === 'string' || typeof next.vrmModel === 'string') {
+      if (typeof next.petKind === 'string' && (next.petKind === 'cat' || next.petKind === 'vrm')) cfg.petKind = next.petKind;
+      if (typeof next.vrmModel === 'string') cfg.vrmModel = next.vrmModel;
+      syncVrm();
+    }
+    if (window.VrmPet && typeof next.visible === 'boolean') window.VrmPet.show(cfg.visible && cfg.petKind === 'vrm');
 
     if (!silent && next.toast) showToast(next.toast);
   }

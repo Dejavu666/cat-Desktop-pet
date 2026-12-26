@@ -27,6 +27,7 @@ const PET_SHIM_TAG: &str = r#"<script>
     onConfig: (cb) => cfgCbs.push(cb),
     onAction: (cb) => actCbs.push(cb),
     sendReady: () => post({ t: 'ready' }),
+    log: (msg) => post({ t: 'log', msg: String(msg) }),
     updateYarnHitbox: (x, y, r) => post({
       t: 'yarn', x, y, r, cw: window.innerWidth || 1, ch: window.innerHeight || 1
     }),
@@ -108,6 +109,10 @@ pub fn get_web_asset(path: &str) -> Option<Asset> {
         "pet-app.js" => Some(Asset {
             mime: "application/javascript; charset=utf-8",
             data: Cow::Borrowed(include_bytes!("../../www/pet-app.js")),
+        }),
+        "vrm-pet.bundle.js" => Some(Asset {
+            mime: "application/javascript; charset=utf-8",
+            data: Cow::Borrowed(include_bytes!("../../www/vrm-pet.bundle.js")),
         }),
         "engine/pose.js" => Some(Asset {
             mime: "application/javascript; charset=utf-8",

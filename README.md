@@ -89,3 +89,8 @@ sh BUILD_MACBOOK_M4.command
 ## 📄 License
 
 Cat Cursor Pet is open source under the [MIT License](LICENSE).
+
+## VRM crawler pet (experimental)
+
+Drop any `.vrm` model into `data/vrm/` (next to the exe), open the quick panel and pick **Pet type -> VRM (4-leg crawl)** plus the model. The character crawls on all fours after your cursor with a procedural trot gait - no animation files needed. Models are never bundled; you supply your own.
+

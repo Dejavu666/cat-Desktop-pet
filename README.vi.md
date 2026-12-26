@@ -42,3 +42,8 @@ Tải bản cài đặt mới nhất tại **[Releases](https://github.com/thanh
 ## 📄 License
 
 [MIT License](LICENSE)
+
+## Pet VRM bò bốn chân (thử nghiệm)
+
+Bỏ file `.vrm` vào `data/vrm/` (cạnh file exe), mở panel nhanh rồi chọn **Loại pet -> VRM bò 4 chân** và model. Nhân vật sẽ bò bằng bốn chân đuổi theo con trỏ với dáng đi thủ tục, không cần file animation. App không kèm sẵn model nào, anh tự thêm model của mình.
+

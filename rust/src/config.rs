@@ -48,6 +48,9 @@ pub struct Settings {
     pub monitor_index: usize,
     pub hotkeys_enabled: bool,
     pub hotkey_modifier: String,
+    /// cat (default) or vrm: VRM crawling on all fours, model read from data/vrm.
+    pub pet_kind: String,
+    pub vrm_model: String,
 }
 
 impl Default for Settings {
@@ -71,6 +74,8 @@ impl Default for Settings {
             monitor_index: 0, // 0 = All monitors (cross-screen)
             hotkeys_enabled: true,
             hotkey_modifier: "ctrl".to_string(),
+            pet_kind: "cat".to_string(),
+            vrm_model: String::new(),
         }
     }
 }
@@ -107,6 +112,13 @@ impl Settings {
             if let Some(v) = obj.get("hotkeysEnabled").and_then(|x| x.as_bool()) { self.hotkeys_enabled = v; }
             if let Some(v) = obj.get("hotkeyModifier").and_then(|x| x.as_str()) {
                 if v == "ctrl" || v == "ctrl_alt" { self.hotkey_modifier = v.to_string(); }
+            }
+            if let Some(v) = obj.get("petKind").and_then(|x| x.as_str()) {
+                if v == "cat" || v == "vrm" { self.pet_kind = v.to_string(); }
+            }
+            if let Some(v) = obj.get("vrmModel").and_then(|x| x.as_str()) {
+                // plain .vrm file names only (blocks path traversal)
+                if v.is_empty() || (v.to_lowercase().ends_with(".vrm") && !v.contains('/') && !v.contains('\\') && !v.contains("..")) { self.vrm_model = v.to_string(); }
             }
         }
     }
@@ -147,9 +159,26 @@ pub fn resolve_data_dir() -> PathBuf {
     }
 }
 
+/// Names of the .vrm files the user dropped into <data dir>/vrm (sorted).
+pub fn list_vrm_models() -> Vec<String> {
+    let dir = resolve_data_dir().join("vrm");
+    let mut out: Vec<String> = fs::read_dir(&dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.to_lowercase().ends_with(".vrm"))
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out
+}
+
 pub fn load_settings(data_dir: &Path) -> Settings {
     let path = data_dir.join("settings.json");
     if let Ok(text) = fs::read_to_string(&path) {
+        // Windows editors/PowerShell often prepend a UTF-8 BOM, which serde_json rejects.
+        let text = text.trim_start_matches('\u{feff}').to_string();
         if let Ok(s) = serde_json::from_str::<Settings>(&text) {
             return s;
         }
