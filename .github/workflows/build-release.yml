@@ -9,6 +9,12 @@ on:
 permissions:
   contents: write
 
+# A newer push cancels any older run still in progress, so a slow/queued OLD build
+# (e.g. waiting for a macOS runner) can never finish last and overwrite the release with stale binaries.
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-macos-m4:
     name: Build macOS Apple Silicon (M4)
@@ -90,13 +96,27 @@ jobs:
     if: ${{ !cancelled() && (needs.build-windows.result == 'success' || needs.build-macos-m4.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
+      - name: Skip if a newer commit already exists on this branch
+        id: fresh
+        run: |
+          HEAD_SHA=$(git ls-remote "https://github.com/${{ github.repository }}.git" "${{ github.ref }}" | cut -f1)
+          echo "run=${{ github.sha }} head=$HEAD_SHA"
+          if [ -n "$HEAD_SHA" ] && [ "$HEAD_SHA" != "${{ github.sha }}" ] && [[ "${{ github.ref }}" != refs/tags/* ]]; then
+            echo "Stale run (newer commit exists) -> not publishing."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Download all build artifacts
+        if: steps.fresh.outputs.ok == 'true'
         uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
 
       - name: Create or update GitHub Release with direct download links
+        if: steps.fresh.outputs.ok == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.1.0' }}
