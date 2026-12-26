@@ -325,6 +325,8 @@ fn main() {
     let mut pet_ready = false;
     let mut dragging_left = false;
     let mut panel_opened_at = Instant::now();
+    // Re-detect resolution / monitor plug / taskbar changes every few seconds (cheap EnumDisplayMonitors).
+    let mut last_bounds_check = Instant::now();
 
     let show_quick_panel = |panel_win: &Window, panel_wv: &WebView, settings: &Settings, opened_at: &mut Instant| {
         platform::position_quick_panel(panel_win);
@@ -476,6 +478,16 @@ fn main() {
             }
             Event::UserEvent(UserEvent::Hook(ev)) => match ev {
                 HookEvent::MouseMove(x, y) => {
+                    // Auto-follow resolution changes, monitor plug/unplug & taskbar changes.
+                    if pet_ready && !dragging_left && last_bounds_check.elapsed().as_millis() > 3000 {
+                        last_bounds_check = Instant::now();
+                        let fresh = platform::compute_target_bounds(settings.monitor_index);
+                        if fresh.x != target_bounds.x || fresh.y != target_bounds.y || fresh.w != target_bounds.w || fresh.h != target_bounds.h {
+                            log_line(&log_path, &format!("Display layout changed: {:?} -> {:?}", target_bounds, fresh));
+                            reapply_budget = 3;
+                            apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, pet_ready, &log_path);
+                        }
+                    }
                     // macOS: one NSWindow can't span displays, so hop the playground to whichever
                     // display the cursor enters (only in "All monitors" mode).
                     #[cfg(target_os = "macos")]

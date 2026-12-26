@@ -34,21 +34,28 @@ impl RectPx {
 pub fn compute_target_bounds(monitor_index: usize) -> RectPx {
     let mons = get_monitors_sorted();
     if monitor_index > 0 && monitor_index <= mons.len() {
-        let wa = mons[monitor_index - 1].work;
+        // Full monitor (taskbar INCLUDED) so the cat can stroll down onto the taskbar.
+        // Windows keeps a 1px inset so the OS never treats our topmost overlay as a "fullscreen app".
         #[cfg(target_os = "windows")]
-        return RectPx {
-            x: wa.x + 1,
-            y: wa.y + 1,
-            w: (wa.w - 2).max(320),
-            h: (wa.h - 2).max(240),
-        };
+        {
+            let b = mons[monitor_index - 1].bounds;
+            return RectPx {
+                x: b.x + 1,
+                y: b.y + 1,
+                w: (b.w - 2).max(320),
+                h: (b.h - 2).max(240),
+            };
+        }
         #[cfg(target_os = "macos")]
-        return RectPx {
-            x: wa.x,
-            y: wa.y,
-            w: wa.w.max(320),
-            h: wa.h.max(240),
-        };
+        {
+            let wa = mons[monitor_index - 1].work;
+            return RectPx {
+                x: wa.x,
+                y: wa.y,
+                w: wa.w.max(320),
+                h: wa.h.max(240),
+            };
+        }
     }
     // macOS: an NSWindow can NOT span several displays ("Displays have separate Spaces" is ON by
     // default) — AppKit clamps it onto one screen, which squeezed the pet into a corner.
@@ -70,10 +77,11 @@ pub fn compute_target_bounds(monitor_index: usize) -> RectPx {
         let mut max_r = i32::MIN;
         let mut max_b = i32::MIN;
         for m in &mons {
-            min_x = min_x.min(m.work.x);
-            min_y = min_y.min(m.work.y);
-            max_r = max_r.max(m.work.x + m.work.w);
-            max_b = max_b.max(m.work.y + m.work.h);
+            // Full monitor rect (taskbar included) — the cat may walk onto the taskbar.
+            min_x = min_x.min(m.bounds.x);
+            min_y = min_y.min(m.bounds.y);
+            max_r = max_r.max(m.bounds.x + m.bounds.w);
+            max_b = max_b.max(m.bounds.y + m.bounds.h);
         }
         RectPx {
             x: min_x + 1,
