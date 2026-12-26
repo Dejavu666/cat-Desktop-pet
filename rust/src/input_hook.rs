@@ -165,6 +165,13 @@ mod imp {
                 emit(HookEvent::Volume(1));
             } else if vk == VK_VOLUME_DOWN as u32 || vk == VK_VOLUME_MUTE as u32 {
                 emit(HookEvent::Volume(0));
+            } else if vk == 0x51
+                && (GetAsyncKeyState(VK_CONTROL as i32) as u16 & 0x8000) != 0
+                && (GetAsyncKeyState(VK_MENU as i32) as u16 & 0x8000) != 0
+                && (GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000) != 0
+            {
+                // Ctrl+Alt+Shift+Q = emergency quit (always on, even if hotkeys are disabled)
+                emit(HookEvent::Hotkey(0));
             } else if HOTKEYS_ENABLED.load(Ordering::Relaxed) {
                 let digit: u8 = match vk {
                     0x31..=0x39 => (vk - 0x30) as u8,
@@ -401,6 +408,14 @@ mod imp {
                 }
             }
             K_CG_EVENT_KEY_DOWN => {
+                let kc = CGEventGetIntegerValueField(event, K_CG_KEYBOARD_EVENT_KEYCODE) as u16;
+                let fl = CGEventGetFlags(event);
+                let all_mods = K_CG_EVENT_FLAG_MASK_CONTROL | K_CG_EVENT_FLAG_MASK_ALTERNATE | K_CG_EVENT_FLAG_MASK_SHIFT;
+                if kc == 12 && (fl & all_mods) == all_mods {
+                    // Ctrl+Option+Shift+Q = emergency quit (always on, even if hotkeys are disabled)
+                    emit(HookEvent::Hotkey(0));
+                    return event;
+                }
                 if HOTKEYS_ENABLED.load(Ordering::Relaxed) {
                     let kc = CGEventGetIntegerValueField(event, K_CG_KEYBOARD_EVENT_KEYCODE) as u16;
                     // Standard macOS ANSI keycodes for 1..9 and NumPad 1..9

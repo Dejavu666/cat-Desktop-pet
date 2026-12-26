@@ -250,6 +250,10 @@ fn main() {
     platform::set_window_rect(&overlay_win, current_bounds);
     let _ = overlay_win.set_ignore_cursor_events(true);
     platform::apply_overlay_styles(&overlay_win);
+    let overlay_win_id: WindowId = overlay_win.id();
+    let mut target_bounds: RectPx = current_bounds;
+    // How many times we re-assert the target rect if the OS moves/shrinks the overlay (DPI hops).
+    let mut reapply_budget: u8 = 3;
 
     // 2. QuickPanel popover window
     let mut pn_builder = WindowBuilder::new()
@@ -330,16 +334,19 @@ fn main() {
         *opened_at = Instant::now();
     };
 
-    let apply_bounds = |overlay_win: &Window, overlay_wv: &WebView, settings: &Settings, current_bounds: &mut RectPx, pet_ready: bool, log_path: &PathBuf| {
+    let apply_bounds = |overlay_win: &Window, overlay_wv: &WebView, settings: &Settings, target_bounds: &mut RectPx, current_bounds: &mut RectPx, pet_ready: bool, log_path: &PathBuf| {
         let target = platform::compute_target_bounds(settings.monitor_index);
         platform::set_window_rect(overlay_win, target);
         let _ = overlay_win.set_ignore_cursor_events(true);
         platform::apply_overlay_styles(overlay_win);
-        *current_bounds = target;
+        *target_bounds = target;
+        // Never trust the requested rect: mixed DPI (Windows) or AppKit clamping (macOS) may change it.
+        let actual = platform::get_window_rect(overlay_win);
+        *current_bounds = actual;
         if pet_ready {
-            eval_fast(overlay_wv, &format!("b:{},{},{},{}", target.x, target.y, target.w, target.h));
+            eval_fast(overlay_wv, &format!("b:{},{},{},{}", actual.x, actual.y, actual.w, actual.h));
         }
-        log_line(log_path, &format!("Applied overlay bounds: {:?}", target));
+        log_line(log_path, &format!("Applied overlay bounds: target={:?} actual={:?}", target, actual));
     };
 
     event_loop.run(move |event, _, control_flow| {
@@ -430,8 +437,54 @@ fn main() {
                     panel_win.set_visible(false);
                 }
             }
+            // Windows mixed-DPI: when the overlay crosses monitors, WM_DPICHANGED would SHRINK it to the
+            // "suggested" size — that squeezed the whole playground into one corner. Keep our exact size.
+            #[cfg(target_os = "windows")]
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::ScaleFactorChanged { new_inner_size, .. },
+                ..
+            } if window_id == overlay_win_id => {
+                *new_inner_size = tao::dpi::PhysicalSize::new(target_bounds.w.max(1) as u32, target_bounds.h.max(1) as u32);
+                log_line(&log_path, &format!("Overlay DPI changed -> forcing size {}x{}", target_bounds.w, target_bounds.h));
+            }
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::Moved(_) | WindowEvent::Resized(_),
+                ..
+            } if window_id == overlay_win_id => {
+                let actual = platform::get_window_rect(&overlay_win);
+                let changed = actual.x != current_bounds.x
+                    || actual.y != current_bounds.y
+                    || actual.w != current_bounds.w
+                    || actual.h != current_bounds.h;
+                if changed {
+                    current_bounds = actual;
+                    if pet_ready {
+                        eval_fast(&overlay_wv, &format!("b:{},{},{},{}", actual.x, actual.y, actual.w, actual.h));
+                    }
+                    let off_target = (actual.x - target_bounds.x).abs() > 2
+                        || (actual.y - target_bounds.y).abs() > 2
+                        || (actual.w - target_bounds.w).abs() > 2
+                        || (actual.h - target_bounds.h).abs() > 2;
+                    if off_target && reapply_budget > 0 {
+                        reapply_budget -= 1;
+                        platform::set_window_rect(&overlay_win, target_bounds);
+                    }
+                    log_line(&log_path, &format!("Overlay moved/resized by OS: actual={:?} target={:?}", actual, target_bounds));
+                }
+            }
             Event::UserEvent(UserEvent::Hook(ev)) => match ev {
                 HookEvent::MouseMove(x, y) => {
+                    // macOS: one NSWindow can't span displays, so hop the playground to whichever
+                    // display the cursor enters (only in "All monitors" mode).
+                    #[cfg(target_os = "macos")]
+                    {
+                        if pet_ready && settings.monitor_index == 0 && !target_bounds.contains(x, y) {
+                            reapply_budget = 3;
+                            apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, pet_ready, &log_path);
+                        }
+                    }
                     if pet_ready {
                         if dragging_left {
                             platform::ensure_overlay_highest(&overlay_win, &panel_win);
@@ -442,6 +495,7 @@ fn main() {
                 HookEvent::MouseDown { btn, x, y, flag } => {
                     if btn == 0 {
                         dragging_left = true;
+                        platform::set_overlay_drag_level(&overlay_win, true);
                     }
                     if pet_ready {
                         platform::ensure_overlay_highest(&overlay_win, &panel_win);
@@ -451,6 +505,7 @@ fn main() {
                 HookEvent::MouseUp { btn, x, y } => {
                     if btn == 0 {
                         dragging_left = false;
+                        platform::set_overlay_drag_level(&overlay_win, false);
                     }
                     if pet_ready {
                         platform::ensure_overlay_highest(&overlay_win, &panel_win);
@@ -468,6 +523,11 @@ fn main() {
                         eval_fast(&overlay_wv, &format!("v:{}", loud));
                     }
                 }
+                HookEvent::Hotkey(0) => {
+                    log_line(&log_path, "Emergency quit hotkey (Ctrl+Alt+Shift+Q) pressed. Bye!");
+                    input_hook::stop();
+                    *control_flow = ControlFlow::Exit;
+                }
                 HookEvent::Hotkey(digit) => {
                     trigger_digit(digit, &mut settings, &tray, &mut menu_ids, &overlay_wv, &panel_wv, pet_ready);
                 }
@@ -478,7 +538,8 @@ fn main() {
                         Some("ready") => {
                             pet_ready = true;
                             overlay_win.set_visible(true);
-                            apply_bounds(&overlay_win, &overlay_wv, &settings, &mut current_bounds, true, &log_path);
+                            reapply_budget = 3;
+                            apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, true, &log_path);
                             let mod_txt = if settings.hotkey_modifier == "ctrl_alt" { "Ctrl+Alt" } else { "Ctrl" };
                             let toast = format!("Meow! (Rust Native) Dùng {}+1..9 hoặc bấm icon mèo", mod_txt);
                             eval_config(&overlay_wv, &settings, Some(&toast), false);
@@ -543,7 +604,8 @@ fn main() {
                             if let Some(idx) = v.get("index").and_then(|x| x.as_u64()) {
                                 settings.monitor_index = idx as usize;
                                 config::save_settings(&data_dir, &settings, allow_multi);
-                                apply_bounds(&overlay_win, &overlay_wv, &settings, &mut current_bounds, pet_ready, &log_path);
+                                reapply_budget = 3;
+                                apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, pet_ready, &log_path);
                                 let msg = if idx == 0 {
                                     "Hiển thị trên tất cả màn hình".to_string()
                                 } else {

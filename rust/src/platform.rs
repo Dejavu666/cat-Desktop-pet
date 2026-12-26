@@ -1,7 +1,6 @@
 //! Platform abstraction layer for Windows 10/11 (Win32) & macOS Apple Silicon M4 (AppKit + CoreGraphics).
 
 use serde_json::{json, Value};
-use tao::window::Window;
 
 #[derive(Debug, Clone, Copy)]
 pub struct RectPx {
@@ -25,6 +24,13 @@ pub const BASE_URL: &str = "http://pet.localhost";
 #[cfg(target_os = "macos")]
 pub const BASE_URL: &str = "pet://localhost";
 
+impl RectPx {
+    #[allow(dead_code)] // used by macOS display hopping
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
+    }
+}
+
 pub fn compute_target_bounds(monitor_index: usize) -> RectPx {
     let mons = get_monitors_sorted();
     if monitor_index > 0 && monitor_index <= mons.len() {
@@ -44,30 +50,38 @@ pub fn compute_target_bounds(monitor_index: usize) -> RectPx {
             h: wa.h.max(240),
         };
     }
-    let mut min_x = i32::MAX;
-    let mut min_y = i32::MAX;
-    let mut max_r = i32::MIN;
-    let mut max_b = i32::MIN;
-    for m in &mons {
-        min_x = min_x.min(m.work.x);
-        min_y = min_y.min(m.work.y);
-        max_r = max_r.max(m.work.x + m.work.w);
-        max_b = max_b.max(m.work.y + m.work.h);
+    // macOS: an NSWindow can NOT span several displays ("Displays have separate Spaces" is ON by
+    // default) — AppKit clamps it onto one screen, which squeezed the pet into a corner.
+    // So "All monitors" on macOS = the display currently under the cursor (main.rs hops it along).
+    #[cfg(target_os = "macos")]
+    {
+        let (cx, cy) = get_cursor_pos().unwrap_or((mons[0].bounds.x, mons[0].bounds.y));
+        let m = mons
+            .iter()
+            .find(|m| m.bounds.contains(cx, cy))
+            .unwrap_or(&mons[0]);
+        let wa = m.work;
+        return RectPx { x: wa.x, y: wa.y, w: wa.w.max(320), h: wa.h.max(240) };
     }
     #[cfg(target_os = "windows")]
-    return RectPx {
-        x: min_x + 1,
-        y: min_y + 1,
-        w: (max_r - min_x - 2).max(320),
-        h: (max_b - min_y - 2).max(240),
-    };
-    #[cfg(target_os = "macos")]
-    return RectPx {
-        x: min_x,
-        y: min_y,
-        w: (max_r - min_x).max(320),
-        h: (max_b - min_y).max(240),
-    };
+    {
+        let mut min_x = i32::MAX;
+        let mut min_y = i32::MAX;
+        let mut max_r = i32::MIN;
+        let mut max_b = i32::MIN;
+        for m in &mons {
+            min_x = min_x.min(m.work.x);
+            min_y = min_y.min(m.work.y);
+            max_r = max_r.max(m.work.x + m.work.w);
+            max_b = max_b.max(m.work.y + m.work.h);
+        }
+        RectPx {
+            x: min_x + 1,
+            y: min_y + 1,
+            w: (max_r - min_x - 2).max(320),
+            h: (max_b - min_y - 2).max(240),
+        }
+    }
 }
 
 pub fn monitor_list_json() -> Value {
@@ -203,6 +217,17 @@ mod imp {
         win.set_outer_position(PhysicalPosition::new(r.x, r.y));
         win.set_inner_size(PhysicalSize::new(r.w as u32, r.h as u32));
     }
+
+    /// Read back where Windows ACTUALLY placed the overlay (physical px — same space as WH_MOUSE_LL).
+    /// Mixed-DPI setups fire WM_DPICHANGED and can shrink/move the window after we set it.
+    pub fn get_window_rect(win: &Window) -> RectPx {
+        let pos = win.outer_position().unwrap_or(PhysicalPosition::new(0, 0));
+        let size = win.inner_size();
+        RectPx { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 }
+    }
+
+    /// Windows already keeps the overlay above SysDragImage via ensure_overlay_highest().
+    pub fn set_overlay_drag_level(_win: &Window, _dragging: bool) {}
 
     pub fn position_quick_panel(panel_win: &Window) {
         let pm = get_monitors_sorted()[0].clone();
@@ -469,6 +494,40 @@ mod imp {
         win.set_inner_size(LogicalSize::new(r.w as f64, r.h as f64));
     }
 
+    /// Read back the REAL overlay frame in logical points (same space as CGEventGetLocation).
+    /// AppKit may clamp/move frames (menu bar, display edges), so never trust the requested rect.
+    pub fn get_window_rect(win: &Window) -> RectPx {
+        let s = win.scale_factor().max(0.5);
+        let pos = win
+            .outer_position()
+            .map(|p| p.to_logical::<f64>(s))
+            .unwrap_or(LogicalPosition::new(0.0, 0.0));
+        let size = win.inner_size().to_logical::<f64>(s);
+        RectPx {
+            x: pos.x.round() as i32,
+            y: pos.y.round() as i32,
+            w: size.width.round() as i32,
+            h: size.height.round() as i32,
+        }
+    }
+
+    // Resting level 21 = above Dock (20) but BELOW the menu bar (24/25), so the Menu Bar cat icon
+    // is ALWAYS clickable (escape hatch). During a left-drag we jump to 1000 (kCGScreenSaverWindowLevel)
+    // to stay above Finder's drag preview, then drop back on mouse-up.
+    const OVERLAY_LEVEL_REST: isize = 21;
+    const OVERLAY_LEVEL_DRAG: isize = 1000;
+
+    pub fn set_overlay_drag_level(win: &Window, dragging: bool) {
+        unsafe {
+            let ns_win = win.ns_window() as *mut c_void;
+            if ns_win.is_null() {
+                return;
+            }
+            let lvl = if dragging { OVERLAY_LEVEL_DRAG } else { OVERLAY_LEVEL_REST };
+            msg_send_isize(ns_win, sel(c"setLevel:"), lvl);
+        }
+    }
+
     pub fn position_quick_panel(panel_win: &Window) {
         // On macOS, Menu Bar is at the TOP-RIGHT, so anchor QuickPanel neatly below the Menu Bar!
         let pm = get_monitors_sorted()[0].clone();
@@ -486,8 +545,7 @@ mod imp {
             if ns_win.is_null() {
                 return;
             }
-            // kCGScreenSaverWindowLevel (1000) sits above regular windows, Dock, and Finder drag preview!
-            msg_send_isize(ns_win, sel(c"setLevel:"), 1000);
+            msg_send_isize(ns_win, sel(c"setLevel:"), OVERLAY_LEVEL_REST);
             msg_send_bool(ns_win, sel(c"setIgnoresMouseEvents:"), 1);
             msg_send_bool(ns_win, sel(c"setOpaque:"), 0);
             msg_send_bool(ns_win, sel(c"setHasShadow:"), 0);
@@ -548,5 +606,6 @@ mod imp {
 
 pub use imp::{
     acquire_single_instance, apply_overlay_styles, configure_panel_styles, ensure_overlay_highest,
-    get_cursor_pos, get_monitors_sorted, init_app_env, position_quick_panel, set_window_rect,
+    get_cursor_pos, get_monitors_sorted, get_window_rect, init_app_env, position_quick_panel,
+    set_overlay_drag_level, set_window_rect,
 };
