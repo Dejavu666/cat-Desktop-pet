@@ -102,17 +102,17 @@ jobs:
           name: Cat Cursor Pet v2.1.0 (Windows + macOS M4)
           generate_release_notes: false
           body: |
-            ## 🐾 Cat Cursor Pet v2.1.0 — Bản Rust Native siêu nhẹ (~1–2 MB)
+            ## 🐾 Cat Cursor Pet v2.1.0 — Ultra-Light Rust Native (~1–2 MB)
 
-            - **Windows 10/11 (x64)**: Tải **`CatCursorPet-Windows-x64.zip`**, giải nén rồi bấm đúp **`CatCursorPet.exe`**.
-            - **macOS Apple Silicon (M1 / M2 / M3 / M4)**: Tải **`CatCursorPet-macOS-M4.dmg`**, kéo **`CatCursorPet.app`** vào **Applications** *(lần đầu chuột phải → Open & cấp quyền Accessibility 1 lần)*.
+            - **Windows 10 / 11 (x64)**: Download **`CatCursorPet-Windows-x64.zip`**, extract, and double-click **`CatCursorPet.exe`**.
+            - **macOS Apple Silicon (M1 / M2 / M3 / M4)**: Download **`CatCursorPet-macOS-M4.dmg`**, drag **`CatCursorPet.app`** to **Applications** *(on first run: right-click → Open, and enable Accessibility permission once in System Settings)*.
 
-            ### Tính năng đầy đủ
-            - 12 bé mèo (6 dáng 3D mới: Hồ Ly Song Đuôi, Tai Cụp Mochi, Tam Thể Đuôi Cụt, Ragdoll Bờm Bông, BSH Mặt Béo, Đêm Sao Tai Dài + 6 bộ màu gốc).
-            - Vòng cổ & chuông 3D ôm sát cổ mọi góc xoay & khi ngủ.
-            - Kéo file/thư mục bé mèo vươn người ôm kéo theo, luôn nổi trên lớp cao nhất.
-            - Kéo trực tiếp quả bóng len không click nhầm xuống cửa sổ bên dưới.
-            - Xuyên đa màn hình, 0% lag chuột, khóa màu sRGB chống chớp HDR, phím tắt `Ctrl + 1..9`.
+            ### Highlights
+            - **12 Procedural 3D Cats**: 6 custom 3D-morphed breeds (*Twin-Tail Kitsune, Scottish Fold Mochi, Bobtail Calico, Fluffy Ragdoll, Chubby Shorthair, Starlight Galaxy*) + 6 classic coats.
+            - **True 3D Neck-Wrapped Collars & Bells**: Depth-tested so they stay locked across every turn and curled sleep pose.
+            - **File/Folder Drag Stretch**: Stretches front paws onto dragged files and stays strictly above OS drag previews.
+            - **Non-Pass-Through 3D Yarn Ball**: Drag the yarn directly without accidentally clicking windows underneath; right-click to kick.
+            - **Multi-Monitor, Zero Cursor Lag & Anti-Flicker**: Locked `sRGB` color profile + global hotkeys (`Ctrl + 1..9`).
           files: |
             artifacts/CatCursorPet-Windows-x64.zip
             artifacts/CatCursorPet-macOS-M4.dmg

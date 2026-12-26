@@ -1,0 +1,38 @@
+<div align="center">
+
+# 🐾 Cat Cursor Pet
+
+[English](README.md) | **Tiếng Việt**
+
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20M1--M4-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-Native%20~1.4MB-DEA584?style=flat-square&logo=rust&logoColor=black)](#t%E1%BB%B1-bi%C3%AAn-d%E1%BB%8Bch-t%E1%BB%AB-m%C3%A3-ngu%E1%BB%93n)
+
+[![License](https://img.shields.io/github/license/thanhphu3495-hub/cat-Desktop-pet?style=flat-square&color=22c55e)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/thanhphu3495-hub/cat-Desktop-pet?style=flat-square&color=3b82f6)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/thanhphu3495-hub/cat-Desktop-pet/total?style=flat-square&color=16a34a)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases)
+
+</div>
+
+| 12 Bé Mèo 3D (6 Dáng Mới + 6 Màu Gốc) | Bảng Điều Khiển Nhanh (QuickPanel) |
+| :---: | :---: |
+| <img src="docs/preview.png" alt="12 bé mèo 3D" width="560" /> | <img src="docs/panel.png" alt="QuickPanel" width="230" /> |
+
+**Cat Cursor Pet** là chú mèo 3D tương tác siêu nhẹ viết bằng **Rust Native (~1.4 MB, ~20 MB RAM)** cho **Windows 10/11** và **macOS Apple Silicon (M1–M4)**.
+
+## ⬇️ Tải về & Cài đặt
+
+Tải bản cài đặt mới nhất tại **[Releases](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)**:
+
+| Nền tảng | File tải về | Dung lượng | Hướng dẫn mở |
+| :--- | :--- | :---: | :--- |
+| **Windows 10 / 11 (x64)** | [`CatCursorPet-Windows-x64.zip`](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest) | **~800 KB** | Giải nén → bấm đúp **`CatCursorPet.exe`** |
+| **macOS Apple Silicon (M1–M4)** | [`CatCursorPet-macOS-M4.dmg`](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest) | **~2 MB** | Mở `.dmg` → kéo **`CatCursorPet.app`** vào **Applications** |
+
+## ⌨️ Phím tắt toàn cục (`Ctrl + 1..9`)
+
+`1` Meow! · `2` Gừ thả tim · `3` Chóng mặt · `4` Vươn vai · `5` Ném cuộn len · `6` Đổi 12 bé mèo · `7` Đổi chế độ (Theo chuột / Tự đi / Ngủ Zzz) · `8` Loading · `9` Ẩn/Hiện bé mèo.
+
+## 📄 License
+
+[MIT License](LICENSE)
