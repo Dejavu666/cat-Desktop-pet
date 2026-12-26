@@ -1031,7 +1031,7 @@
         endYarnDemo();
         cat.pointerMove(p.x, p.y, nowMs);
         const grabbedByCat = cat.grab({ height: (yarn.b.r * 1.45) / cfg.scale, dy: yarn.b.r * CE });
-        heldYarn = { t: 0, isDemo: false, freeCarry: !grabbedByCat };
+        heldYarn = { t: 0, isDemo: false, freeCarry: !grabbedByCat, t0: nowMs, x0: p.x, y0: p.y };
         return;
       }
 
@@ -1068,13 +1068,39 @@
         }
         if (heldYarn && !heldYarn.isDemo) {
           const wasCatGrab = !heldYarn.freeCarry;
+          const quickClick =
+            heldYarn.t0 != null &&
+            nowMs - heldYarn.t0 < 230 &&
+            Math.hypot(pointer.x - heldYarn.x0, pointer.y - heldYarn.y0) < 8;
           heldYarn = null;
           if (wasCatGrab) cat.drop();
           const b = yarn.b;
-          const v = Math.hypot(b.vx, b.vz);
-          const k = v < 60 ? 0 : Math.min(1, 1100 / v);
-          b.vx *= k;
-          b.vz *= k;
+          if (quickClick) {
+            // Click (no hold) = paw-kick the yarn away from the cursor, like the original web toy.
+            const o = yarn.center();
+            let dx = o.x - pointer.x;
+            let dy = o.y - pointer.y;
+            const len = Math.hypot(dx, dy);
+            if (len < 3) {
+              const ang = Math.random() * TAU;
+              dx = Math.cos(ang);
+              dy = Math.sin(ang);
+            } else {
+              dx /= len;
+              dy /= len;
+            }
+            const speed = 560 + Math.random() * 160;
+            b.vx = 0;
+            b.vz = 0;
+            yarn.push(dx * speed, (dy * speed) / SE, 260);
+            if (cfg.mode !== 'sleep') cat.press('left', pointer.x, pointer.y, nowMs);
+            sound.init();
+          } else {
+            const v = Math.hypot(b.vx, b.vz);
+            const k = v < 60 ? 0 : Math.min(1, 1100 / v);
+            b.vx *= k;
+            b.vz *= k;
+          }
         }
       }
       return;

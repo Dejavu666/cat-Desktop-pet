@@ -254,6 +254,9 @@ fn main() {
     let mut target_bounds: RectPx = current_bounds;
     // How many times we re-assert the target rect if the OS moves/shrinks the overlay (DPI hops).
     let mut reapply_budget: u8 = 3;
+    // Re-raising a full-screen layered TOPMOST window forces DWM to recomposite the whole desktop;
+    // doing it on every mouse move while dragging (60+/s) caused heavy stutter. Throttle it.
+    let mut last_raise = Instant::now() - std::time::Duration::from_secs(5);
 
     // 2. QuickPanel popover window
     let mut pn_builder = WindowBuilder::new()
@@ -504,7 +507,8 @@ fn main() {
                         }
                     }
                     if pet_ready {
-                        if dragging_left {
+                        if dragging_left && last_raise.elapsed().as_millis() >= 300 {
+                            last_raise = Instant::now();
                             platform::ensure_overlay_highest(&overlay_win, &panel_win);
                         }
                         eval_fast(&overlay_wv, &format!("m:{},{}", x, y));
@@ -516,8 +520,12 @@ fn main() {
                         platform::set_overlay_drag_level(&overlay_win, true);
                     }
                     if pet_ready {
-                        platform::ensure_overlay_highest(&overlay_win, &panel_win);
+                        // Send the press to the page FIRST so the kick/grab reacts instantly.
                         eval_fast(&overlay_wv, &format!("d:{},{},{},{}", btn, x, y, flag));
+                        if last_raise.elapsed().as_millis() >= 120 {
+                            last_raise = Instant::now();
+                            platform::ensure_overlay_highest(&overlay_win, &panel_win);
+                        }
                     }
                 }
                 HookEvent::MouseUp { btn, x, y } => {
@@ -526,13 +534,19 @@ fn main() {
                         platform::set_overlay_drag_level(&overlay_win, false);
                     }
                     if pet_ready {
-                        platform::ensure_overlay_highest(&overlay_win, &panel_win);
                         eval_fast(&overlay_wv, &format!("u:{},{},{}", btn, x, y));
+                        if last_raise.elapsed().as_millis() >= 120 {
+                            last_raise = Instant::now();
+                            platform::ensure_overlay_highest(&overlay_win, &panel_win);
+                        }
                     }
                 }
                 HookEvent::Wheel(dx, dy) => {
                     if pet_ready {
-                        platform::ensure_overlay_highest(&overlay_win, &panel_win);
+                        if last_raise.elapsed().as_millis() >= 300 {
+                            last_raise = Instant::now();
+                            platform::ensure_overlay_highest(&overlay_win, &panel_win);
+                        }
                         eval_fast(&overlay_wv, &format!("w:{},{}", dx, dy));
                     }
                 }
