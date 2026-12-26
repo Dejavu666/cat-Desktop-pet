@@ -1,0 +1,30 @@
+# Runtime & local user data
+.electron_userdata/
+.webview2_cache/
+data/
+runtime.log
+runtime_rust.log
+settings.json
+.do_snap
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.agents/
+
+# Build artifacts & caches
+bin/
+obj/
+target/
+bridge/bin/
+bridge/obj/
+rust/target/
+dist_macos/
+
+# Archives & temporary verification screenshots
+*.rar
+*.zip
+*.dmg
+snap_*.png
+preview_*.png
+_stress*.js
+_test*.ps1
