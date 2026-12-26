@@ -330,6 +330,12 @@ fn main() {
 
     let show_quick_panel = |panel_win: &Window, panel_wv: &WebView, settings: &Settings, opened_at: &mut Instant| {
         platform::position_quick_panel(panel_win);
+        // Make the WebView exactly fill the panel window (otherwise it can overflow right/bottom and get clipped).
+        let inner = panel_win.inner_size();
+        let _ = panel_wv.set_bounds(wry::Rect {
+            position: wry::dpi::PhysicalPosition::new(0, 0).into(),
+            size: wry::dpi::PhysicalSize::new(inner.width, inner.height).into(),
+        });
         panel_win.set_visible(true);
         panel_win.set_focus();
         push_panel_state(panel_wv, settings);
@@ -588,6 +594,13 @@ fn main() {
                 if let Ok(v) = serde_json::from_str::<Value>(&body) {
                     match v.get("t").and_then(|x| x.as_str()) {
                         Some("getState") => push_panel_state(&panel_wv, &settings),
+                        Some("metrics") => {
+                            let r = platform::get_window_rect(&panel_win);
+                            log_line(&log_path, &format!("Panel metrics: css={}x{} dpr={} window={:?}",
+                                v.get("w").and_then(|x| x.as_f64()).unwrap_or(0.0),
+                                v.get("h").and_then(|x| x.as_f64()).unwrap_or(0.0),
+                                v.get("dpr").and_then(|x| x.as_f64()).unwrap_or(0.0), r));
+                        }
                         Some("digit") => {
                             if let Some(d) = v.get("digit").and_then(|x| x.as_u64()) {
                                 trigger_digit(d as u8, &mut settings, &tray, &mut menu_ids, &overlay_wv, &panel_wv, pet_ready);

@@ -68,6 +68,9 @@ const PANEL_SHIM_TAG: &str = r#"<script>
     spawnExtra: () => post({ t: 'extra' }),
     quitApp: () => post({ t: 'quit' }),
   };
+  const metrics = () => post({ t: 'metrics', w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 });
+  window.addEventListener('resize', metrics);
+  window.addEventListener('DOMContentLoaded', metrics);
 })();
 </script>"#;
 

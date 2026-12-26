@@ -109,7 +109,7 @@ pub fn monitor_list_json() -> Value {
 #[cfg(target_os = "windows")]
 mod imp {
     use super::{MonitorRect, RectPx};
-    use tao::dpi::{PhysicalPosition, PhysicalSize};
+    use tao::dpi::PhysicalPosition;
     use tao::platform::windows::WindowExtWindows;
     use tao::window::Window;
     use windows_sys::Win32::Foundation::{BOOL, HANDLE, HWND, LPARAM, POINT, RECT};
@@ -258,11 +258,12 @@ mod imp {
     pub fn position_quick_panel(panel_win: &Window) {
         let pm = get_monitors_sorted()[0].clone();
         let w = (356.0 * pm.scale).round() as i32;
-        let h = (658.0 * pm.scale).round() as i32;
+        // Tall enough for every section, but clamped to the screen (content scrolls if still too short).
+        let h = ((720.0 * pm.scale).round() as i32).min(pm.work.h - 24).max(320);
         let x = (pm.work.x + pm.work.w - w - 12).max(pm.work.x + 8);
         let y = (pm.work.y + pm.work.h - h - 12).max(pm.work.y + 8);
-        panel_win.set_outer_position(PhysicalPosition::new(x, y));
-        panel_win.set_inner_size(PhysicalSize::new(w as u32, h as u32));
+        // Raw Win32 placement — tao's set_inner_size is unreliable on these hidden undecorated windows.
+        set_window_rect(panel_win, RectPx { x, y, w, h });
     }
 
     pub fn apply_overlay_styles(win: &Window) {
@@ -558,7 +559,7 @@ mod imp {
         // On macOS, Menu Bar is at the TOP-RIGHT, so anchor QuickPanel neatly below the Menu Bar!
         let pm = get_monitors_sorted()[0].clone();
         let w = 356.0;
-        let h = 658.0;
+        let h = (720.0_f64).min(pm.work.h as f64 - 34.0 - 16.0).max(320.0);
         let x = (pm.work.x as f64 + pm.work.w as f64 - w - 12.0).max(pm.work.x as f64 + 8.0);
         let y = pm.work.y as f64 + 34.0;
         panel_win.set_outer_position(LogicalPosition::new(x, y));
