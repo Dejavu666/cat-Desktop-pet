@@ -1,0 +1,118 @@
+name: Build & Release CatCursorPet (Windows + macOS M4)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-m4:
+    name: Build macOS Apple Silicon (M4)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust ARM64 toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Build & Package CatCursorPet-macOS-M4.dmg
+        run: |
+          chmod +x rust/macos/package_macos_m4.sh
+          ./rust/macos/package_macos_m4.sh
+
+      - name: Upload macOS M4 DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatCursorPet-macOS-M4
+          path: dist_macos/CatCursorPet-macOS-M4.dmg
+
+  build-windows:
+    name: Build Windows 10/11 (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust x64 toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Build Windows Release Binary
+        working-directory: rust
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Package CatCursorPet-Windows-x64.zip
+        shell: pwsh
+        run: |
+          $stage = "dist_win\CatCursorPet"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item "rust\target\x86_64-pc-windows-msvc\release\CatCursorPet.exe" "$stage\" -Force
+          $wv2 = Get-ChildItem "rust\target\x86_64-pc-windows-msvc\release\build" -Recurse -Filter "WebView2Loader.dll" | Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
+          if ($wv2) { Copy-Item $wv2.FullName "$stage\" -Force }
+          @"
+          =============================================
+            CAT CURSOR PET (RUST NATIVE) — WINDOWS x64
+          =============================================
+          1. Giai nen thu muc nay ra mot cho bat ky.
+          2. Bam dup vao CatCursorPet.exe de chay ngay!
+          3. Bam icon chu meo o khay he thong (goc duoi phai) de chon 12 be meo 3D.
+          4. Phim tat toan cuc: Ctrl + 1..9.
+          "@ | Set-Content -Path "$stage\HUONG_DAN_NHANH.txt" -Encoding UTF8
+          Compress-Archive -Path $stage -DestinationPath "dist_win\CatCursorPet-Windows-x64.zip" -CompressionLevel Optimal
+
+      - name: Upload Windows ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatCursorPet-Windows-x64
+          path: dist_win/CatCursorPet-Windows-x64.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [ build-macos-m4, build-windows ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create or update GitHub Release with direct download links
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.1.0' }}
+          name: Cat Cursor Pet v2.1.0 (Windows + macOS M4)
+          generate_release_notes: false
+          body: |
+            ## 🐾 Cat Cursor Pet v2.1.0 — Bản Rust Native siêu nhẹ (~1–2 MB)
+
+            - **Windows 10/11 (x64)**: Tải **`CatCursorPet-Windows-x64.zip`**, giải nén rồi bấm đúp **`CatCursorPet.exe`**.
+            - **macOS Apple Silicon (M1 / M2 / M3 / M4)**: Tải **`CatCursorPet-macOS-M4.dmg`**, kéo **`CatCursorPet.app`** vào **Applications** *(lần đầu chuột phải → Open & cấp quyền Accessibility 1 lần)*.
+
+            ### Tính năng đầy đủ
+            - 12 bé mèo (6 dáng 3D mới: Hồ Ly Song Đuôi, Tai Cụp Mochi, Tam Thể Đuôi Cụt, Ragdoll Bờm Bông, BSH Mặt Béo, Đêm Sao Tai Dài + 6 bộ màu gốc).
+            - Vòng cổ & chuông 3D ôm sát cổ mọi góc xoay & khi ngủ.
+            - Kéo file/thư mục bé mèo vươn người ôm kéo theo, luôn nổi trên lớp cao nhất.
+            - Kéo trực tiếp quả bóng len không click nhầm xuống cửa sổ bên dưới.
+            - Xuyên đa màn hình, 0% lag chuột, khóa màu sRGB chống chớp HDR, phím tắt `Ctrl + 1..9`.
+          files: |
+            artifacts/CatCursorPet-Windows-x64.zip
+            artifacts/CatCursorPet-macOS-M4.dmg
