@@ -111,9 +111,9 @@ mod imp {
     };
     use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetWindow, GetWindowLongPtrW, IsWindowVisible, SetWindowLongPtrW,
+        GetCursorPos, GetWindow, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, SetWindowLongPtrW,
         SetWindowPos, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_SHOWWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
         WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
@@ -213,17 +213,35 @@ mod imp {
         list
     }
 
+    /// Place the overlay with raw Win32. tao's set_inner_size() was silently ignored for this hidden,
+    /// undecorated, non-resizable window (it stayed ~804×627 at the top-left => "cat stuck in a corner").
     pub fn set_window_rect(win: &Window, r: RectPx) {
-        win.set_outer_position(PhysicalPosition::new(r.x, r.y));
-        win.set_inner_size(PhysicalSize::new(r.w as u32, r.h as u32));
+        let hwnd = win.hwnd() as HWND;
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                r.x,
+                r.y,
+                r.w.max(1),
+                r.h.max(1),
+                SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+            );
+        }
     }
 
     /// Read back where Windows ACTUALLY placed the overlay (physical px — same space as WH_MOUSE_LL).
-    /// Mixed-DPI setups fire WM_DPICHANGED and can shrink/move the window after we set it.
     pub fn get_window_rect(win: &Window) -> RectPx {
-        let pos = win.outer_position().unwrap_or(PhysicalPosition::new(0, 0));
-        let size = win.inner_size();
-        RectPx { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 }
+        let hwnd = win.hwnd() as HWND;
+        let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        unsafe {
+            if GetWindowRect(hwnd, &mut rc) == 0 {
+                let pos = win.outer_position().unwrap_or(PhysicalPosition::new(0, 0));
+                let size = win.inner_size();
+                return RectPx { x: pos.x, y: pos.y, w: size.width as i32, h: size.height as i32 };
+            }
+        }
+        RectPx { x: rc.left, y: rc.top, w: rc.right - rc.left, h: rc.bottom - rc.top }
     }
 
     /// Windows already keeps the overlay above SysDragImage via ensure_overlay_highest().
