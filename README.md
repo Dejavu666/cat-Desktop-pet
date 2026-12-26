@@ -15,6 +15,12 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Cat Cursor Pet — Live 3D Review Demo" width="760" />
+  <br />
+  <sub><em>100% code-rendered from the real 3D engine — <a href="docs/CatCursorPet_Review.mp4">Watch 1280×720 HD MP4 with real cat SFX</a></em></sub>
+</p>
+
 | 12 Procedural 3D Cats | Quick Control Panel |
 | :---: | :---: |
 | <img src="docs/preview.png" alt="12 Procedural 3D Cats" width="560" /> | <img src="docs/panel.png" alt="Quick Control Panel" width="230" /> |

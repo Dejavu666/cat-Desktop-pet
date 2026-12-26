@@ -14,6 +14,12 @@
 
 </div>
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Cat Cursor Pet — Video Review 3D" width="760" />
+  <br />
+  <sub><em>Render 100% bằng code từ engine 3D thật — <a href="docs/CatCursorPet_Review.mp4">Xem bản MP4 HD 1280×720 có tiếng mèo thật</a></em></sub>
+</p>
+
 | 12 Bé Mèo 3D (6 Dáng Mới + 6 Màu Gốc) | Bảng Điều Khiển Nhanh (QuickPanel) |
 | :---: | :---: |
 | <img src="docs/preview.png" alt="12 bé mèo 3D" width="560" /> | <img src="docs/panel.png" alt="QuickPanel" width="230" /> |

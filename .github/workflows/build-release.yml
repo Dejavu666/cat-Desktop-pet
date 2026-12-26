@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-macos-m4:
     name: Build macOS Apple Silicon (M4)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -87,6 +87,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [ build-macos-m4, build-windows ]
+    if: ${{ !cancelled() && (needs.build-windows.result == 'success' || needs.build-macos-m4.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts
@@ -101,6 +102,7 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.1.0' }}
           name: Cat Cursor Pet v2.1.0 (Windows + macOS M4)
           generate_release_notes: false
+          fail_on_unmatched_files: false
           body: |
             ## 🐾 Cat Cursor Pet v2.1.0 — Ultra-Light Rust Native (~1–2 MB)
 
@@ -114,5 +116,5 @@ jobs:
             - **Non-Pass-Through 3D Yarn Ball**: Drag the yarn directly without accidentally clicking windows underneath; right-click to kick.
             - **Multi-Monitor, Zero Cursor Lag & Anti-Flicker**: Locked `sRGB` color profile + global hotkeys (`Ctrl + 1..9`).
           files: |
-            artifacts/CatCursorPet-Windows-x64.zip
-            artifacts/CatCursorPet-macOS-M4.dmg
+            artifacts/*.zip
+            artifacts/*.dmg
