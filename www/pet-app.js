@@ -356,7 +356,23 @@
       return [x0 - 10, y0 - 10, x1 + 10, y1 + 10];
     }
 
-    return { b, box, bounds, toss, push, step, carry, center, draw, box2 };
+    // Drop the yarn calmly right beside a point (e.g. next to the cursor at start-up), so it never
+    // spawns at 72% of a huge multi-monitor canvas — i.e. off on the far-right screen.
+    function placeNear(x, y) {
+      b.x = clamp(x + 150 * (b.r / 16), box.x0, box.x1);
+      b.z = clamp((y + 40) / SE, box.z0, box.z1);
+      b.y = 0;
+      b.vx = b.vz = b.vy = 0;
+      b.tail = [];
+      for (let i = 0; i < 15; i++) {
+        b.tail.push({
+          x: b.x + b.r * 0.2 + i * b.r * 0.2,
+          z: b.z + b.r * 0.5 + Math.sin(i * 0.62) * b.r * 0.42,
+        });
+      }
+    }
+
+    return { b, box, bounds, toss, push, step, carry, center, draw, box2, placeNear };
   })();
 
   // ------------------------------------------------------------------ Sound Engine (from cat-cursor CatSounds)
@@ -972,6 +988,11 @@
       const p = toLocal(+parts[0], +parts[1]);
       pointer.x = p.x;
       pointer.y = p.y;
+      if (!pointer.seen && !heldYarn && !demo) {
+        // First real cursor fix: bring the yarn to where the user actually is.
+        yarn.placeNear(p.x, p.y);
+        syncYarnHitbox(true);
+      }
       pointer.seen = true;
       if (!cfg.visible) return;
       if (heldYarn && !heldYarn.isDemo) {
