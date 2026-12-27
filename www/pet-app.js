@@ -30,7 +30,6 @@
 
   // Runtime configuration synced from host
   const cfg = {
-    language: 'id',
     coat: 'kitsune',
     scale: 1.0,
     sound: true,
@@ -94,10 +93,8 @@
     top: 0,
     width: W,
     height: H,
-    work: [],
   };
 
-  let strings = { loading: 'Memuat…', done: 'Selesai!', tossed: 'Bola benang dilempar!', hug: 'Kucing memeluk bola benang!' };
   let toastTimer = 0;
   function showToast(text) {
     if (!text) return;
@@ -162,76 +159,7 @@
       }
     }
 
-    // Build safe rectangles in CSS pixels. Include the shared strip of touching
-    // displays so a rolling ball can cross a seam without bouncing off its inset.
-    let areas = [];
-    function rebuildAreas() {
-      areas = [];
-      for (const [x, y, w, h] of screenMap.work) {
-        const a = toLocal(x, y);
-        const b = toLocal(x + w, y + h);
-        if (b.x > a.x && b.y > a.y) areas.push({ l: a.x, t: a.y, r: b.x, b: b.y });
-      }
-      if (!areas.length) areas.push({ l: 0, t: 0, r: W, b: H });
-      const count = areas.length;
-      for (let i = 0; i < count; i++) {
-        for (let j = i + 1; j < count; j++) {
-          const a = areas[i], c = areas[j];
-          const l = Math.max(a.l, c.l), r = Math.min(a.r, c.r);
-          const t = Math.max(a.t, c.t), bottom = Math.min(a.b, c.b);
-          if (l <= r && t <= bottom) {
-            if (bottom > t) areas.push({ l: Math.min(a.l, c.l), r: Math.max(a.r, c.r), t, b: bottom });
-            if (r > l) areas.push({ l, r, t: Math.min(a.t, c.t), b: Math.max(a.b, c.b) });
-          }
-        }
-      }
-    }
-
-    function nearest(x, y, margin) {
-      let best = Infinity, nx = x, ny = y;
-      for (const a of areas) {
-        if (a.r - a.l < 2 * margin || a.b - a.t < 2 * margin) continue;
-        const cx = clamp(x, a.l + margin, a.r - margin);
-        const cy = clamp(y, a.t + margin, a.b - margin);
-        const d = (cx - x) ** 2 + (cy - y) ** 2;
-        if (d < best) {
-          best = d;
-          nx = cx;
-          ny = cy;
-          if (!d) break;
-        }
-      }
-      return { x: nx, y: ny };
-    }
-
-    function confine(bounce) {
-      // Constrain the projected center at rest, then cap the height of a toss.
-      // Constraining z alone lets the ball fly above the top edge.
-      const floor = b.z * SE - b.r * CE;
-      const margin = b.r + 12;
-      const p = nearest(b.x, floor, margin);
-      if (bounce && (b.x - p.x) * b.vx > 0) b.vx *= -0.72;
-      if (bounce && (floor - p.y) * b.vz > 0) b.vz *= -0.72;
-      b.x = p.x;
-      b.z = (p.y + b.r * CE) / SE;
-      if (b.y > 0) {
-        // Only use space connected to the floor, even with another screen above a gap.
-        let ceiling = p.y;
-        for (const a of areas) {
-          if (p.x >= a.l + margin && p.x <= a.r - margin &&
-              p.y >= a.t + margin && p.y <= a.b - margin) {
-            ceiling = Math.min(ceiling, a.t + margin);
-          }
-        }
-        if (p.y - b.y * CE < ceiling) {
-          b.y = (p.y - ceiling) / CE;
-          b.vy = Math.min(0, b.vy);
-        }
-      }
-    }
-
     function bounds(left, w, top, bottom, scale, reset) {
-      rebuildAreas();
       b.r = 16 * scale;
       if (reset) {
         placed = false;
@@ -257,7 +185,6 @@
       }
       b.x = clamp(b.x, box.x0, box.x1);
       b.z = clamp(b.z, box.z0, box.z1);
-      confine(false);
     }
 
     function toss(x, y) {
@@ -268,7 +195,6 @@
       b.vx = Math.cos(ang) * 420;
       b.vz = Math.sin(ang) * 420;
       b.vy = 260;
-      confine(false);
       b.tail = [];
       for (let i = 0; i < 15; i++) {
         b.tail.push({
@@ -315,14 +241,13 @@
     }
 
     function carry(x, z, dt) {
-      const oldX = b.x, oldZ = b.z;
+      const dx = x - b.x;
+      const dz = z - b.z;
       const q = 1 - Math.exp(-dt / 0.06);
       const k = 1 / Math.max(dt, 0.004);
       b.x = x;
       b.z = z;
       b.y = b.vy = 0;
-      confine(false);
-      const dx = b.x - oldX, dz = b.z - oldZ;
       roll(dx, dz);
       b.vx += (dx * k - b.vx) * q;
       b.vz += (dz * k - b.vz) * q;
@@ -363,7 +288,6 @@
           b.vy = b.vy < -90 ? -b.vy * 0.42 : 0;
         }
       }
-      confine(!isHeld);
       let px = b.x;
       let pz = b.z;
       let gap = b.r * 0.55;
@@ -379,9 +303,8 @@
           p.x = px + nx * gap - nz * kink;
           p.z = pz + nz * gap + nx * kink;
         }
-        const tip = nearest(p.x, p.z * SE, 8);
-        px = p.x = tip.x;
-        pz = p.z = tip.y / SE;
+        px = p.x;
+        pz = p.z;
         gap = b.r * 0.24;
       }
     }
@@ -480,7 +403,6 @@
       b.z = clamp((y + 40) / SE, box.z0, box.z1);
       b.y = 0;
       b.vx = b.vz = b.vy = 0;
-      confine(false);
       b.tail = [];
       for (let i = 0; i < 15; i++) {
         b.tail.push({
@@ -979,12 +901,6 @@
     if (cfg.yarnEnabled) dirty.push(yarn.box2());
   }
 
-  function layoutChanged() {
-    if (pointer.seen) Object.assign(pointer, toLocal(pointer.physX, pointer.physY));
-    yarn.bounds(0, W, 32, H - 48, cfg.scale, false);
-    syncYarnHitbox(true);
-  }
-
   // ------------------------------------------------------------------ Resize
   function onResize() {
     W = Math.max(1, window.innerWidth);
@@ -993,19 +909,14 @@
     ctx.clearRect(0, 0, W, H);
     dirty = [];
     cat.setBounds(W, H);
+    yarn.bounds(0, W, 32, H - 48, cfg.scale, false);
     lastCatPos = null;
-    layoutChanged();
   }
   window.addEventListener('resize', onResize);
 
   // ------------------------------------------------------------------ Host Bridge (Fast String + JSON)
   function applyConfig(next, silent) {
     if (!next) return;
-    if (next.strings) strings = next.strings;
-    if (next.language) {
-      cfg.language = next.language === 'en' ? 'en' : 'id';
-      document.documentElement.lang = cfg.language;
-    }
     if (next.coat && CatRig.COATS[next.coat]) {
       cfg.coat = next.coat;
       CatRig.coat = next.coat;
@@ -1025,10 +936,7 @@
     if (typeof next.yarnEnabled === 'boolean') {
       const was = cfg.yarnEnabled;
       cfg.yarnEnabled = next.yarnEnabled;
-      if (!was && cfg.yarnEnabled) {
-        yarn.bounds(0, W, 32, H - 48, cfg.scale, true);
-        if (pointer.seen) yarn.placeNear(pointer.x, pointer.y);
-      }
+      if (!was && cfg.yarnEnabled) yarn.bounds(0, W, 32, H - 48, cfg.scale, true);
       if (!cfg.yarnEnabled) {
         endYarnDemo();
         if (heldYarn) { heldYarn = null; cat.drop(); }
@@ -1102,17 +1010,17 @@
       case 'loading':
         loadLeft = loadLeft > 0 ? 0 : 5;
         cat.setLoading(loadLeft > 0);
-        showToast(loadLeft > 0 ? strings.loading : strings.done);
+        showToast(loadLeft > 0 ? 'Đang loading...' : 'Hết loading!');
         break;
       case 'tossYarn':
         cfg.yarnEnabled = true;
         yarn.bounds(0, W, 32, H - 48, cfg.scale, false);
         yarn.toss(pointer.x, pointer.y);
-        showToast(strings.tossed);
+        showToast('Ném cuộn len mới!');
         break;
       case 'demoYarn':
         startYarnDemo();
-        showToast(strings.hug);
+        showToast('Bé mèo đang ôm cuộn len!');
         break;
       case 'toast':
         showToast(payload && payload.text);
@@ -1128,16 +1036,14 @@
   // "u:<btn>,<physX>,<physY>"
   // "w:<dx>,<dy>"
   // "v:<loud>"  (volume key)
-  // "b:<overlay x,y,w,h>[,<work area x,y,w,h>...]" in host coordinates
+  // "b:<left>,<top>,<width>,<height>" (physical monitor bounds)
   function onFastMessage(str) {
     const type = str.charAt(0);
     const parts = str.slice(2).split(',');
     const nowMs = performance.now();
 
     if (type === 'm') {
-      pointer.physX = +parts[0];
-      pointer.physY = +parts[1];
-      const p = toLocal(pointer.physX, pointer.physY);
+      const p = toLocal(+parts[0], +parts[1]);
       pointer.x = p.x;
       pointer.y = p.y;
       if (!pointer.seen && !heldYarn && !demo) {
@@ -1276,11 +1182,7 @@
       screenMap.top = +parts[1];
       screenMap.width = Math.max(1, +parts[2]);
       screenMap.height = Math.max(1, +parts[3]);
-      screenMap.work = [];
-      for (let i = 4; i + 3 < parts.length; i += 4) {
-        screenMap.work.push(parts.slice(i, i + 4).map(Number));
-      }
-      layoutChanged();
+      syncYarnHitbox(true);
       return;
     }
   }

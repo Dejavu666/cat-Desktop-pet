@@ -1,59 +1,96 @@
-# Cat Cursor Pet · Meong Congkok
+<div align="center">
 
-**Bahasa Indonesia** · [English](README.en.md) · [Blueprint teknis](BLUEPRINT.md) · [Lisensi MIT](LICENSE)
+# 🐾 Cat Cursor Pet
 
-Kucing desktop untuk Windows 10/11 x64 dan macOS Apple Silicon. Kucing bisa mengikuti kursor, berjalan sendiri, atau tidur. Pilih satu dari 12 tampilan, ubah ukuran dari 65% sampai 200%, lalu ajak kucing bermain bola benang.
+**English** | [Tiếng Việt](README.vi.md)
 
-| Bahasa Indonesia (bawaan) | English |
-| --- | --- |
-| ![Panel kontrol bahasa Indonesia](docs/panel-id.png) | ![Control panel in English](docs/panel-en.png) |
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20M1--M4-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)
+[![Rust](https://img.shields.io/badge/Rust-Native%20~1.4MB-DEA584?style=flat-square&logo=rust&logoColor=black)](#build-from-source)
 
-## Mulai menggunakan aplikasi
+[![License](https://img.shields.io/github/license/thanhphu3495-hub/cat-Desktop-pet?style=flat-square&color=22c55e)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/thanhphu3495-hub/cat-Desktop-pet?style=flat-square&color=3b82f6)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/thanhphu3495-hub/cat-Desktop-pet/total?style=flat-square&color=16a34a)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/thanhphu3495-hub/cat-Desktop-pet/build-release.yml?style=flat-square&label=build)](https://github.com/thanhphu3495-hub/cat-Desktop-pet/actions)
 
-1. Tutup versi lama lewat ikon kucing di area notifikasi. Jalankan `CatCursorPet.exe` dari folder Windows yang sudah diekstrak. Biarkan `WebView2Loader.dll` di samping berkas EXE jika disertakan.
-2. **Seret bagian judul panel** di sebelah titik hijau untuk memindahkannya ke arah mana pun, termasuk ke monitor lain. Panel terbuka saat aplikasi dijalankan seperti biasa. Tombol **×** menutup panel saja. Klik ikon kucing untuk membukanya lagi di posisi terakhir selama sesi berjalan.
-3. Pilih **Bahasa → English** untuk mengganti bahasa panel, menu ikon kucing, dan pesan di layar. Pilihan tersimpan otomatis. Pengaturan lama tanpa pilihan bahasa akan memakai bahasa Indonesia.
-4. Untuk keluar sepenuhnya, pilih **Keluar**. Opsi `--hidden` menjalankan kucing tanpa membuka panel. Opsi `--multi` menambah kucing dalam mode jalan bebas tanpa menimpa pengaturan utama.
+</div>
 
-Di macOS, pindahkan `CatCursorPet.app` ke Applications. Berikan izin Accessibility melalui System Settings → Privacy & Security bila ingin memakai pintasan dan interaksi mouse global.
+<p align="center">
+  <img src="docs/demo.gif" alt="Cat Cursor Pet — Live 3D Review Demo" width="760" />
+  <br />
+  <sub><em>100% code-rendered from the real 3D engine — <a href="docs/CatCursorPet_Review.mp4">Watch 1280×720 HD MP4 with real cat SFX</a></em></sub>
+</p>
 
-## Bola benang dan beberapa monitor
+| 12 Procedural 3D Cats | Quick Control Panel |
+| :---: | :---: |
+| <img src="docs/preview.png" alt="12 Procedural 3D Cats" width="560" /> | <img src="docs/panel.png" alt="Quick Control Panel" width="230" /> |
 
-- Pilih **Layar → Semua layar** atau satu layar tertentu. Seret bola dengan tombol kiri, lalu lepaskan untuk melempar. Klik kanan untuk menyentilnya. Tekan **Ctrl+5** untuk melempar bola baru di dekat kursor.
-- Di Windows, bola dapat melewati sisi yang bersambung antara dua layar. Pada sisi yang menghadap ruang kosong, bola memantul. Ukuran bola, tinggi lemparan, area bilah tugas, dan posisi layar potret ikut diperhitungkan.
-- Di macOS, pilihan semua layar memindahkan area permainan ke layar tempat kursor berada. Di Windows, area permainan membentang di seluruh monitor.
-- Saat layar dilepas atau susunannya berubah, aplikasi memeriksa ulang batas dan area klik bola. Jika memilih satu layar, tempatkan kursor di layar tersebut sebelum menekan **Ctrl+5**.
+**Cat Cursor Pet** is an ultra-lightweight **Rust Native** (~1.4 MB) procedural 3D desktop companion for **Windows 10/11** and **macOS Apple Silicon (M1–M4)**. A lively 3D cat follows your cursor seamlessly across multiple monitors, stretches out to carry files & folders with you on top of OS drag previews, plays with a 3D physics yarn ball without clicking through to windows underneath, and stays completely out of your way while you work.
 
-## Pintasan
+---
 
-| Tombol | Aksi | Tombol | Aksi |
-| --- | --- | --- | --- |
-| Ctrl+1 | Meong | Ctrl+6 | Ganti kucing |
-| Ctrl+2 | Kirim hati | Ctrl+7 | Ganti mode |
-| Ctrl+3 | Pusing | Ctrl+8 | Animasi memuat |
-| Ctrl+4 | Meregang | Ctrl+9 | Sembunyikan atau tampilkan |
-| Ctrl+5 | Lempar bola | Ctrl+Alt+Shift+Q | Keluar darurat |
+## ⬇️ Download
 
-Panel juga menyediakan kombinasi **Ctrl+Alt+1–9**. Saat menyeret berkas atau jendela, kucing bisa mengulurkan kaki ke kursor.
+Download the latest pre-built binaries directly from **[Releases](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest)**:
 
-## Pengaturan dan model VRM
+| Platform | Package | Size | Quick Start |
+| :--- | :--- | :---: | :--- |
+| **Windows 10 / 11 (x64)** | [`CatCursorPet-Windows-x64.zip`](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest) | **~800 KB** | Extract → double-click **`CatCursorPet.exe`** (zero runtime install needed) |
+| **macOS Apple Silicon (M1–M4)** | [`CatCursorPet-macOS-M4.dmg`](https://github.com/thanhphu3495-hub/cat-Desktop-pet/releases/latest) | **~2 MB** | Open `.dmg` → drag **`CatCursorPet.app`** into **Applications** |
 
-Di Windows, aplikasi menyimpan `settings.json` di folder `data` di samping EXE, dengan cadangan di `%LOCALAPPDATA%\CatCursorPet` bila lokasi itu tidak dapat ditulis. Di macOS, lokasinya `~/Library/Application Support/CatCursorPet`. Untuk mode VRM eksperimental, buat subfolder `vrm` di lokasi data dan masukkan model `.vrm` milik Anda. Buka kembali panel, pilih **Jenis peliharaan → VRM berkaki empat**, lalu pilih model.
+> 💡 **First run on macOS (M1–M4):**
+> 1. Right-click `CatCursorPet.app` → **Open** (or *System Settings → Privacy & Security → Open Anyway*).
+> 2. Grant **Accessibility** permission once (*System Settings → Privacy & Security → Accessibility → CatCursorPet*) to enable global clicks, trackpad rolling, Finder drag stretch, yarn click-blocking, and `Ctrl + 1..9` hotkeys.
 
-## Build dan pengujian
+---
 
-Versi utama memakai Rust, Tao, Wry, dan WebView2 di Windows atau WKWebView di macOS. HTML dan JavaScript disertakan ke berkas aplikasi saat kompilasi. Mengubah kode sumber tidak mengubah EXE yang pernah diunduh.
+## ✨ Features
 
-Di Windows, gunakan Rust stable dengan toolchain MSVC, Visual Studio Build Tools untuk C++, dan WebView2 Runtime. Dari direktori proyek jalankan perintah berikut.
+- **Ultra-Light Rust Native Host (~1.4 MB, ~20 MB RAM)**: Embeds the full 3D engine, MP3 sound effects, 12 tray icons, and native Win32 / CoreGraphics input hooks into a single lightweight binary — **zero cursor stutter** even on 1000Hz gaming mice.
+- **12 Procedural 3D Cats** with depth-tested 3D neck-wrapped collars & gravity-anchored bells that stay locked across every turn and curled sleep pose:
+  - **6 Custom 3D-Morphed Breeds**: *Twin-Tail Kitsune* (tall fox ears + independent twin fluffy tails), *Scottish Fold Mochi* (drooping folded ears + back sakura blossom), *Bobtail Calico* (Japanese pom-pom bobtail), *Fluffy Ragdoll* (3D chest ruff + sapphire eyes), *Chubby Shorthair* (round plush cheeks & thick tail), and *Starlight Galaxy* (long spirit ears + crescent moon & nebula).
+  - **6 Classic Coats**: *Black, Orange Tabby, Snow White, Smoke Grey, Cream, and Tuxedo*.
+- **Interactive File / Folder Dragging**: Hold left-click to drag any file, folder, or window — the cat stretches its front paws right onto it while automatically elevating above OS drag previews (`SysDragImage` on Windows / `CGScreenSaverWindowLevel` on macOS).
+- **Non-Pass-Through 3D Yarn Ball**: Left-click & drag the yarn ball directly without accidentally clicking apps underneath (clicks on the yarn hitbox are swallowed natively at the OS hook level); right-click the yarn to kick it playfully.
+- **Seamless Multi-Monitor & Anti-Flicker**: Walks freely across multi-monitor setups (and macOS Spaces / fullscreen apps), passes all scrolls & scrollbar drags cleanly, and locks `sRGB` to prevent Windows 11 HDR/MPO brightness flicker.
+- **Quick Control Panel**: Click the cat icon in your Windows System Tray or macOS Menu Bar to switch breeds, resize (`65%–200%`), toggle sounds, spawn `+1 Extra Cat`, or enable Launch at Startup.
 
-```powershell
-cargo test --locked --manifest-path rust/Cargo.toml
-cargo build --release --locked --manifest-path rust/Cargo.toml
-.\rust\target\release\CatCursorPet.exe
+---
+
+## ⌨️ Global Hotkeys (`Ctrl + 1..9`)
+
+| Hotkey | Action | Hotkey | Action |
+| :---: | :--- | :---: | :--- |
+| **`Ctrl + 1`** | **Meow!** (with comic bubble) | **`Ctrl + 6`** | Cycle through all 12 cats |
+| **`Ctrl + 2`** | Purr & spin with floating hearts | **`Ctrl + 7`** | Switch mode (*Follow / Free Roam / Sleep*) |
+| **`Ctrl + 3`** | Dizzy spin-fall | **`Ctrl + 8`** | Toggle forehead **Loading** spinner |
+| **`Ctrl + 4`** | Long stretch | **`Ctrl + 9`** | Hide / Show cat |
+| **`Ctrl + 5`** | Toss a fresh yarn ball | *(Optional)* | Switchable to `Ctrl + Alt + 1..9` in QuickPanel |
+
+---
+
+## 🛠️ Build from Source
+
+```bash
+# Windows 10 / 11 (x64)
+cd rust
+cargo build --release
+
+# macOS Apple Silicon (M1–M4) — builds signed CatCursorPet.app & CatCursorPet-macOS-M4.dmg
+sh BUILD_MACBOOK_M4.command
 ```
 
-Untuk macOS Apple Silicon, jalankan `bash BUILD_MACBOOK_M4.command` dari Terminal. Paket hasil build ada di `dist_macos/`.
+---
 
-Jalankan `node --test tests/pet.test.cjs` dengan Node.js 20 atau lebih baru untuk menguji simulasi layar dan bahasa. [Blueprint](BLUEPRINT.md) menjelaskan alur data dan cara memeriksa perilaku pada dua monitor fisik.
+## ⭐ Star History
 
-[Pratinjau 12 kucing](docs/preview.png) · [Demo animasi](docs/demo.gif) · [Video](docs/CatCursorPet_Review.mp4) · [Proyek asal](https://github.com/thanhphu3495-hub/cat-Desktop-pet)
+[![Star History Chart](https://api.star-history.com/svg?repos=thanhphu3495-hub/cat-Desktop-pet&type=Date)](https://star-history.com/#thanhphu3495-hub/cat-Desktop-pet&Date)
+
+## 📄 License
+
+Cat Cursor Pet is open source under the [MIT License](LICENSE).
+
+## VRM crawler pet (experimental)
+
+Drop any `.vrm` model into `data/vrm/` (next to the exe), open the quick panel and pick **Pet type -> VRM (4-leg crawl)** plus the model. The character crawls on all fours after your cursor with a procedural trot gait - no animation files needed. Models are never bundled; you supply your own.
+

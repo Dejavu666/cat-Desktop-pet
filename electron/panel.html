@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>Cat Cursor Pet — Panel kontrol</title>
+<title>Cat Cursor Pet — Điều khiển nhanh</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   html, body {
@@ -22,7 +22,7 @@
     padding: 14px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
   }
   .header {
@@ -136,7 +136,7 @@
     align-items: center;
     gap: 8px;
   }
-  .mon-row label {
+  .mon-row span {
     font-size: 11.5px;
     font-weight: 600;
     color: #52525b;
@@ -163,16 +163,8 @@
     padding-top: 6px;
     border-top: 1px solid rgba(0, 0, 0, 0.07);
   }
-  .header { flex-shrink: 0; cursor: move; -webkit-app-region: drag; }
-  .status::before {
-    content: "";
-    width: 10px;
-    height: 15px;
-    background: radial-gradient(circle, #969ba6 1.2px, transparent 1.4px) 0 0 / 5px 5px;
-  }
-  .close-btn { -webkit-app-region: no-drag; }
-  .scroll > * { flex-shrink: 0; }
-  /* Scrollable middle: header & footer stay pinned, so all controls stay accessible */
+  .header { flex-shrink: 0; }
+  /* Scrollable middle: header & footer stay pinned, so "+1 Bé mèo" / "Tắt hẳn Pet" are never cut off */
   .scroll {
     flex: 1 1 auto;
     min-height: 0;
@@ -180,7 +172,7 @@
     overflow-x: hidden;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     margin-right: -8px;
     padding-right: 8px;
     scrollbar-width: thin;
@@ -200,66 +192,59 @@
   <div class="header">
     <div class="status">
       <span id="dot" class="dot"></span>
-      <span id="status-text">Cat Cursor Pet</span>
+      <span id="status-text">Bé mèo đang thức</span>
     </div>
-    <button class="close-btn" id="btn-close" title="Tutup panel">✕</button>
+    <button class="close-btn" id="btn-close" title="Đóng">✕</button>
   </div>
 
-  <div class="mon-row">
-    <label for="sel-language" data-i18n="language">Bahasa</label>
-    <select id="sel-language">
-      <option value="id">Bahasa Indonesia</option>
-      <option value="en">English</option>
-    </select>
-  </div>
   <div class="scroll">
   <div>
-    <div class="sec-title" id="hk-title">Aksi cepat (Ctrl + 1..9)</div>
+    <div class="sec-title" id="hk-title">Hành động nhanh (Ctrl + 1..9)</div>
     <div class="grid-3">
-      <button class="pill" data-digit="1"><span class="k">1</span><span data-i18n="act1">Meong!</span></button>
-      <button class="pill" data-digit="2"><span class="k">2</span><span data-i18n="act2">Kirim hati</span></button>
-      <button class="pill" data-digit="3"><span class="k">3</span><span data-i18n="act3">Pusing</span></button>
-      <button class="pill" data-digit="4"><span class="k">4</span><span data-i18n="act4">Meregang</span></button>
-      <button class="pill" data-digit="5"><span class="k">5</span><span data-i18n="act5">Lempar bola</span></button>
-      <button class="pill" data-digit="6"><span class="k">6</span><span data-i18n="act6">Ganti kucing</span></button>
-      <button class="pill" data-digit="7"><span class="k">7</span><span data-i18n="act7">Ganti mode</span></button>
-      <button class="pill" data-digit="8"><span class="k">8</span><span data-i18n="act8">Memuat</span></button>
-      <button class="pill" data-digit="9"><span class="k">9</span><span data-i18n="act9">Sembunyi</span></button>
+      <button class="pill" data-digit="1"><span class="k">1</span>Meow!</button>
+      <button class="pill" data-digit="2"><span class="k">2</span>Gừ tim</button>
+      <button class="pill" data-digit="3"><span class="k">3</span>Chóng mặt</button>
+      <button class="pill" data-digit="4"><span class="k">4</span>Vươn vai</button>
+      <button class="pill" data-digit="5"><span class="k">5</span>Ném len</button>
+      <button class="pill" data-digit="6"><span class="k">6</span>Đổi màu</button>
+      <button class="pill" data-digit="7"><span class="k">7</span>Đổi mode</button>
+      <button class="pill" data-digit="8"><span class="k">8</span>Loading</button>
+      <button class="pill" data-digit="9"><span class="k">9</span>Ẩn/Hiện</button>
     </div>
   </div>
 
   <div>
-    <div class="sec-title" data-i18n="mode">Mode</div>
+    <div class="sec-title">Chế độ hoạt động</div>
     <div class="grid-3">
-      <button class="pill" data-mode="follow" data-i18n="follow">Ikuti kursor</button>
-      <button class="pill" data-mode="roam" data-i18n="roam">Jalan bebas</button>
-      <button class="pill" data-mode="sleep" data-i18n="sleep">Tidur</button>
+      <button class="pill" data-mode="follow">Theo chuột</button>
+      <button class="pill" data-mode="roam">Tự đi dạo</button>
+      <button class="pill" data-mode="sleep">Ngủ Zzz</button>
     </div>
   </div>
 
   <div>
-    <div class="sec-title" data-i18n="breeds">Jenis kucing 3D</div>
+    <div class="sec-title">Bé mèo 3D mới (6 dáng riêng)</div>
     <div class="grid-3" style="gap:4px;margin-bottom:7px">
-      <button class="coat" data-coat="kitsune" style="background:linear-gradient(135deg,#fffdf8 52%,#e0443e 100%);color:#4a1114" data-i18n="kitsune">Kitsune 2 ekor</button>
-      <button class="coat" data-coat="mochi" style="background:linear-gradient(135deg,#fff2ee,#f9c5d1);color:#5c2436" data-i18n="mochi">Mochi lipat</button>
-      <button class="coat" data-coat="calico" style="background:linear-gradient(135deg,#fcf9f2 45%,#eb8b3e 72%,#2e2628 100%);color:#241912" data-i18n="calico">Calico buntung</button>
-      <button class="coat" data-coat="ragdoll" style="background:linear-gradient(135deg,#fbf7f0 50%,#7b6258 100%);color:#2a201b" data-i18n="ragdoll">Ragdoll</button>
-      <button class="coat" data-coat="shorthair" style="background:linear-gradient(135deg,#7d8b9e,#b6c3d4);color:#18202c" data-i18n="shorthair">Bulu pendek</button>
-      <button class="coat" data-coat="galaxy" style="background:linear-gradient(135deg,#1b1d3b,#5b3f9e);color:#ffe88a" data-i18n="galaxy">Galaksi</button>
+      <button class="coat" data-coat="kitsune" style="background:linear-gradient(135deg,#fffdf8 52%,#e0443e 100%);color:#4a1114">Hồ Ly 2 Đuôi</button>
+      <button class="coat" data-coat="mochi" style="background:linear-gradient(135deg,#fff2ee,#f9c5d1);color:#5c2436">Tai Cụp Mochi</button>
+      <button class="coat" data-coat="calico" style="background:linear-gradient(135deg,#fcf9f2 45%,#eb8b3e 72%,#2e2628 100%);color:#241912">Tam Thể Cụt</button>
+      <button class="coat" data-coat="ragdoll" style="background:linear-gradient(135deg,#fbf7f0 50%,#7b6258 100%);color:#2a201b">Ragdoll Bờm</button>
+      <button class="coat" data-coat="shorthair" style="background:linear-gradient(135deg,#7d8b9e,#b6c3d4);color:#18202c">BSH Mặt Béo</button>
+      <button class="coat" data-coat="galaxy" style="background:linear-gradient(135deg,#1b1d3b,#5b3f9e);color:#ffe88a">Đêm Sao Tiên</button>
     </div>
-    <div class="sec-title" data-i18n="colors">Warna klasik</div>
+    <div class="sec-title">Bộ màu gốc (6 màu)</div>
     <div class="grid-6">
-      <button class="coat" data-coat="black" style="background:#16161a;color:#eab73c" data-i18n="black">Hitam</button>
-      <button class="coat" data-coat="orange" style="background:#ee8e35;color:#1b0d03" data-i18n="orange">Oren</button>
-      <button class="coat" data-coat="white" style="background:#f7f7f5;color:#334155" data-i18n="white">Putih</button>
-      <button class="coat" data-coat="grey" style="background:#6e7480;color:#fef08a" data-i18n="grey">Abu</button>
-      <button class="coat" data-coat="cream" style="background:#f3dfc1;color:#4a3926" data-i18n="cream">Krem</button>
-      <button class="coat" data-coat="tuxedo" style="background:linear-gradient(135deg,#181a22 58%,#525866 100%);color:#4ade80" data-i18n="tuxedo">Tux</button>
+      <button class="coat" data-coat="black" style="background:#16161a;color:#eab73c">Đen</button>
+      <button class="coat" data-coat="orange" style="background:#ee8e35;color:#1b0d03">Cam</button>
+      <button class="coat" data-coat="white" style="background:#f7f7f5;color:#334155">Trắng</button>
+      <button class="coat" data-coat="grey" style="background:#6e7480;color:#fef08a">Xám</button>
+      <button class="coat" data-coat="cream" style="background:#f3dfc1;color:#4a3926">Kem</button>
+      <button class="coat" data-coat="tuxedo" style="background:linear-gradient(135deg,#181a22 58%,#525866 100%);color:#4ade80">Tux</button>
     </div>
   </div>
 
   <div>
-    <div class="sec-title" data-i18n="size">Ukuran</div>
+    <div class="sec-title">Kích thước</div>
     <div class="grid-6">
       <button class="pill" data-scale="0.65">65%</button>
       <button class="pill" data-scale="0.85">85%</button>
@@ -271,38 +256,38 @@
   </div>
 
   <div>
-    <div class="sec-title" data-i18n="options">Pengaturan</div>
+    <div class="sec-title">Tùy chọn</div>
     <div class="grid-2">
-      <label class="chk"><input type="checkbox" id="chk-yarn"><span data-i18n="yarn">Bola benang</span></label>
-      <label class="chk"><input type="checkbox" id="chk-sound"><span data-i18n="sound">Suara kucing</span></label>
-      <label class="chk"><input type="checkbox" id="chk-react"><span data-i18n="react">Klik dan gulir</span></label>
-      <label class="chk"><input type="checkbox" id="chk-offset"><span data-i18n="offset">Jauhi kursor teks</span></label>
-      <label class="chk"><input type="checkbox" id="chk-hk"><span data-i18n="hk">Pintasan global</span></label>
-      <label class="chk"><input type="checkbox" id="chk-alt"><span data-i18n="alt">Pakai Ctrl+Alt+1–9</span></label>
-      <label class="chk"><input type="checkbox" id="chk-outline"><span data-i18n="outline">Garis dan bayangan</span></label>
-      <label class="chk"><input type="checkbox" id="chk-bones"><span data-i18n="bones">Kerangka 3D</span></label>
-      <label class="chk"><input type="checkbox" id="chk-auto"><span data-i18n="auto">Mulai saat masuk</span></label>
+      <label class="chk"><input type="checkbox" id="chk-yarn">Cuộn len (Kéo thẳng)</label>
+      <label class="chk"><input type="checkbox" id="chk-sound">Âm thanh mèo</label>
+      <label class="chk"><input type="checkbox" id="chk-react">Click & Cuộn chuột</label>
+      <label class="chk"><input type="checkbox" id="chk-offset">Né con trỏ gõ chữ</label>
+      <label class="chk"><input type="checkbox" id="chk-hk">Phím tắt toàn cục</label>
+      <label class="chk"><input type="checkbox" id="chk-alt">Dùng Ctrl+Alt+1..9</label>
+      <label class="chk"><input type="checkbox" id="chk-outline">Viền trắng & Bóng</label>
+      <label class="chk"><input type="checkbox" id="chk-bones">X-Ray xương 3D</label>
+      <label class="chk"><input type="checkbox" id="chk-auto">Chạy cùng Windows</label>
     </div>
   </div>
 
   <div class="mon-row">
-    <label for="sel-mon" data-i18n="monitor">Layar</label>
+    <span>Màn hình:</span>
     <select id="sel-mon"></select>
   </div>
 
   <div class="mon-row">
-    <label for="sel-kind" data-i18n="kind">Jenis peliharaan</label>
-    <select id="sel-kind"><option value="cat" data-i18n="cat">Kucing</option><option value="vrm" data-i18n="vrm">VRM berkaki empat</option></select>
+    <span>Loại pet:</span>
+    <select id="sel-kind"><option value="cat">Mèo 2D</option><option value="vrm">VRM bò 4 chân</option></select>
   </div>
   <div class="mon-row" id="row-vrm">
-    <label for="sel-vrm" data-i18n="model">Model VRM</label>
+    <span>Model VRM:</span>
     <select id="sel-vrm"></select>
   </div>
   </div>
 
   <div class="footer">
-    <button class="pill" id="btn-extra" data-i18n="extra">Tambah kucing</button>
-    <button class="pill danger" id="btn-quit" data-i18n="quit">Keluar</button>
+    <button class="pill" id="btn-extra">+1 Bé mèo nữa</button>
+    <button class="pill danger" id="btn-quit">Tắt hẳn Pet</button>
   </div>
 </div>
 
@@ -315,21 +300,12 @@
     if (!st) return;
     syncing = true;
     const s = st.settings;
-    const t = st.strings;
-    document.documentElement.lang = s.language === 'en' ? 'en' : 'id';
-    $('sel-language').value = document.documentElement.lang;
-    document.title = 'Cat Cursor Pet — ' + t.panel;
-    document.querySelector('.header').title = t.drag;
-    $('btn-close').title = t.close;
-    $('btn-close').setAttribute('aria-label', t.close);
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      el.textContent = t[el.dataset.i18n];
-    });
-    if (!s.visible) document.querySelector('[data-i18n="act9"]').textContent = t.reveal;
     $('dot').className = 'dot' + (s.visible ? '' : ' off');
-    $('status-text').textContent = s.visible ? t.cat + ' — ' + t[s.mode] : t.hidden;
+    const modeTxt = s.mode === 'roam' ? 'Tự đi dạo' : s.mode === 'sleep' ? 'Đang ngủ Zzz' : 'Chạy theo chuột';
+    $('status-text').textContent = s.visible ? `Bé mèo — ${modeTxt}` : 'Bé mèo đang ẩn';
+
     const mod = s.hotkeyModifier === 'ctrl_alt' ? 'Ctrl + Alt' : 'Ctrl';
-    $('hk-title').textContent = t.quick + ' (' + mod + ' + 1–9)';
+    $('hk-title').textContent = `Hành động nhanh (${mod} + 1..9)`;
 
     document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === s.mode));
     document.querySelectorAll('[data-coat]').forEach((b) => b.classList.toggle('active', b.dataset.coat === s.coat));
@@ -361,7 +337,7 @@
     vs.innerHTML = '';
     const models = st.vrmModels || [];
     models.forEach((name) => { const o = document.createElement('option'); o.value = name; o.textContent = name.replace(/\.vrm$/i, ''); vs.appendChild(o); });
-    if (!models.length) { const o = document.createElement('option'); o.value = ''; o.textContent = t.empty; vs.appendChild(o); }
+    if (!models.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '(bỏ file .vrm vào data/vrm)'; vs.appendChild(o); }
     vs.value = models.includes(s.vrmModel) ? s.vrmModel : (models[0] || '');
     $('row-vrm').style.display = kind === 'vrm' ? '' : 'none';
     syncing = false;
@@ -391,16 +367,6 @@
   bindChk('chk-bones', (v) => window.panelAPI.updateConfig({ showBones: v }));
   bindChk('chk-auto', (v) => window.panelAPI.setAutoStart(v));
 
-  // Electron handles the CSS drag region. Wry delegates movement to the native window.
-  document.querySelector('.header').addEventListener('mousedown', (e) => {
-    if (e.button === 0 && !e.target.closest('button') && window.panelAPI.startDrag) {
-      e.preventDefault();
-      window.panelAPI.startDrag();
-    }
-  });
-  $('sel-language').addEventListener('change', (e) => {
-    if (!syncing) window.panelAPI.updateConfig({ language: e.target.value });
-  });
   $('sel-kind').addEventListener('change', (e) => {
     if (syncing) return;
     const patch = { petKind: e.target.value };

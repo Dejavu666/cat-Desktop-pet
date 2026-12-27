@@ -4,8 +4,7 @@
 //!   + yarn-ball click swallowing + automatic Accessibility prompt.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::sync::{Mutex, OnceLock};
-use crate::platform::RectPx;
+use std::sync::OnceLock;
 use tao::event_loop::EventLoopProxy;
 
 #[derive(Debug, Clone)]
@@ -21,15 +20,6 @@ pub enum HookEvent {
 static HOTKEYS_ENABLED: AtomicBool = AtomicBool::new(true);
 static REQUIRE_ALT: AtomicBool = AtomicBool::new(false);
 static RUNNING: AtomicBool = AtomicBool::new(true);
-
-// The transparent overlay sits behind the panel. Never swallow a click on a panel control.
-static PANEL_RECT: Mutex<Option<RectPx>> = Mutex::new(None);
-
-pub fn set_panel_rect(rect: Option<RectPx>) {
-    if let Ok(mut panel) = PANEL_RECT.lock() {
-        *panel = rect;
-    }
-}
 
 static YARN_X: AtomicI32 = AtomicI32::new(0);
 static YARN_Y: AtomicI32 = AtomicI32::new(0);
@@ -67,10 +57,7 @@ fn is_on_yarn(x: i32, y: i32) -> bool {
     let dx = (x - YARN_X.load(Ordering::Relaxed)) as i64;
     let dy = (y - YARN_Y.load(Ordering::Relaxed)) as i64;
     let rr = r as i64;
-    if dx * dx + dy * dy > rr * rr {
-        return false;
-    }
-    PANEL_RECT.try_lock().map(|panel| !panel.is_some_and(|r| r.contains(x, y))).unwrap_or(false)
+    dx * dx + dy * dy <= rr * rr
 }
 
 #[inline]
@@ -85,22 +72,6 @@ pub fn start<T: 'static + Send>(proxy: EventLoopProxy<T>, map_event: fn(HookEven
         let _ = proxy.send_event(map_event(ev));
     }));
     imp::start_threads();
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn panel_takes_priority_over_yarn_on_a_secondary_monitor() {
-        set_yarn_hitbox(-140, -50, 28);
-        set_panel_rect(Some(RectPx { x: -160, y: -70, w: 140, h: 120 }));
-        assert!(!is_on_yarn(-140, -50));
-        assert!(is_on_yarn(-165, -50));
-        set_panel_rect(None);
-        assert!(is_on_yarn(-140, -50));
-        set_yarn_hitbox(0, 0, 0);
-    }
 }
 
 // ========================================================================= WINDOWS HOOKS

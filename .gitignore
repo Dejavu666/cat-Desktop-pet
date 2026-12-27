@@ -19,7 +19,6 @@ bridge/bin/
 bridge/obj/
 rust/target/
 dist_macos/
-dist_win/
 
 # Archives & temporary verification screenshots
 *.rar

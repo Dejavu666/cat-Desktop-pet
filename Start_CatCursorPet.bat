@@ -1,21 +1,14 @@
 @echo off
-setlocal
-cd /d "%~dp0"
-if exist "CatCursorPet.exe" (
-    start "" "CatCursorPet.exe" %*
-    exit /b
+chcp 65001 >nul
+set ELECTRON_RUN_AS_NODE=
+set "DIST=E:\ai-roundtable\node_modules\electron\dist"
+set "ELECTRON=%DIST%\CatCursorPet.exe"
+if not exist "%ELECTRON%" copy /y "%DIST%\electron.exe" "%ELECTRON%" >nul
+set "APPDIR=E:\CatCursorPet\electron"
+set "BRIDGE=E:\CatCursorPet\bridge\bin\Release\net8.0-windows\CatInputBridge.exe"
+
+if not exist "%BRIDGE%" (
+    echo Dang build CatInputBridge...
+    dotnet build "E:\CatCursorPet\bridge\CatInputBridge.csproj" -c Release
 )
-if exist "dist_win\CatCursorPet\CatCursorPet.exe" (
-    start "" "dist_win\CatCursorPet\CatCursorPet.exe" %*
-    exit /b
-)
-if not exist "rust\target\release\CatCursorPet.exe" (
-    echo Menyiapkan Cat Cursor Pet dengan Rust...
-    cargo build --locked --release --manifest-path rust\Cargo.toml
-    if errorlevel 1 (
-        echo Build gagal. Lihat bagian Build di README.md.
-        pause
-        exit /b 1
-    )
-)
-start "" "rust\target\release\CatCursorPet.exe" %*
+start "" "%ELECTRON%" "%APPDIR%" %*
