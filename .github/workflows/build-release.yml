@@ -61,6 +61,11 @@ jobs:
         with:
           workspaces: rust
 
+      - name: Test monitor layout, translations and settings
+        run: |
+          node --test tests/pet.test.cjs
+          cargo test --locked --manifest-path rust/Cargo.toml
+
       - name: Build Windows Release Binary
         working-directory: rust
         run: cargo build --release --target x86_64-pc-windows-msvc
@@ -73,15 +78,7 @@ jobs:
           Copy-Item "rust\target\x86_64-pc-windows-msvc\release\CatCursorPet.exe" "$stage\" -Force
           $wv2 = Get-ChildItem "rust\target\x86_64-pc-windows-msvc\release\build" -Recurse -Filter "WebView2Loader.dll" | Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
           if ($wv2) { Copy-Item $wv2.FullName "$stage\" -Force }
-          @"
-          =============================================
-            CAT CURSOR PET (RUST NATIVE) — WINDOWS x64
-          =============================================
-          1. Giai nen thu muc nay ra mot cho bat ky.
-          2. Bam dup vao CatCursorPet.exe de chay ngay!
-          3. Bam icon chu meo o khay he thong (goc duoi phai) de chon 12 be meo 3D.
-          4. Phim tat toan cuc: Ctrl + 1..9.
-          "@ | Set-Content -Path "$stage\HUONG_DAN_NHANH.txt" -Encoding UTF8
+          Copy-Item "PANDUAN.txt", "LICENSE" -Destination $stage
           Compress-Archive -Path $stage -DestinationPath "dist_win\CatCursorPet-Windows-x64.zip" -CompressionLevel Optimal
 
       - name: Upload Windows ZIP artifact
@@ -128,6 +125,10 @@ jobs:
 
             - **Windows 10 / 11 (x64)**: Download **`CatCursorPet-Windows-x64.zip`**, extract, and double-click **`CatCursorPet.exe`**.
             - **macOS Apple Silicon (M1 / M2 / M3 / M4)**: Download **`CatCursorPet-macOS-M4.dmg`**, drag **`CatCursorPet.app`** to **Applications** *(on first run: right-click → Open, and enable Accessibility permission once in System Settings)*.
+
+            ### Panel kontrol / Control panel
+            - Seret judul panel untuk memindahkannya. Bahasa Indonesia aktif secara bawaan. Pilih **Bahasa → English** untuk beralih bahasa.
+            - Drag the panel header to move it. Yarn follows the usable areas of connected displays.
 
             ### Highlights
             - **12 Procedural 3D Cats**: 6 custom 3D-morphed breeds (*Twin-Tail Kitsune, Scottish Fold Mochi, Bobtail Calico, Fluffy Ragdoll, Chubby Shorthair, Starlight Galaxy*) + 6 classic coats.

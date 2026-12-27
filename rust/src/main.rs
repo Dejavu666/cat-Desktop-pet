@@ -13,7 +13,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
@@ -63,34 +63,19 @@ struct MenuIds {
 }
 
 fn build_tray_menu(settings: &Settings) -> (Menu, MenuIds) {
-    let status_text = if !settings.visible {
-        "○  Bé mèo đang ẩn"
-    } else if settings.mode == "roam" {
-        "●  Bé mèo đang tự đi dạo"
-    } else if settings.mode == "sleep" {
-        "●  Bé mèo đang ngủ Zzz"
-    } else {
-        "●  Bé mèo đang thức"
-    };
-    let mod_key = if settings.hotkey_modifier == "ctrl_alt" {
-        "Ctrl+Alt+9"
-    } else {
-        "Ctrl+9"
-    };
-    let vis_label = if settings.visible {
-        format!("Ẩn bé mèo ({})", mod_key)
-    } else {
-        format!("Hiện bé mèo ({})", mod_key)
-    };
+    let t = |key: &str| settings.text(key);
+    let status = if settings.visible { t(&settings.mode) } else { t("hidden") };
+    let mod_key = if settings.hotkey_modifier == "ctrl_alt" { "Ctrl+Alt+9" } else { "Ctrl+9" };
+    let vis_label = format!("{} ({})", t(if settings.visible { "hide" } else { "show" }), mod_key);
 
-    let m_status = MenuItem::new(status_text, false, None);
-    let m_panel = MenuItem::new("Mở bảng điều khiển nhanh (1–9)", true, None);
-    let m_yarn = MenuItem::new("Ném cuộn len mới", true, None);
-    let m_coat = MenuItem::new("Đổi màu lông mèo", true, None);
-    let m_mode = MenuItem::new("Đổi chế độ (Theo chuột / Tự đi / Ngủ)", true, None);
+    let m_status = MenuItem::new(status, false, None);
+    let m_panel = MenuItem::new(t("panel"), true, None);
+    let m_yarn = MenuItem::new(t("act5"), true, None);
+    let m_coat = MenuItem::new(t("act6"), true, None);
+    let m_mode = MenuItem::new(t("act7"), true, None);
     let m_vis = MenuItem::new(&vis_label, true, None);
-    let m_extra = MenuItem::new("Thả thêm 1 bé mèo (+1 Pet)", true, None);
-    let m_quit = MenuItem::new("Tắt hẳn Cat Cursor Pet", true, None);
+    let m_extra = MenuItem::new(t("extra"), true, None);
+    let m_quit = MenuItem::new(t("quit"), true, None);
 
     let ids = MenuIds {
         open_panel: m_panel.id().clone(),
@@ -183,11 +168,22 @@ fn eval_fast(wv: &WebView, s: &str) {
     }
 }
 
+// Keep overlay and individual work areas in the same native coordinate space.
+fn send_layout(wv: &WebView, actual: RectPx) {
+    let mut msg = format!("b:{},{},{},{}", actual.x, actual.y, actual.w, actual.h);
+    for m in platform::get_monitors_sorted() {
+        let r = m.work;
+        msg.push_str(&format!(",{},{},{},{}", r.x, r.y, r.w, r.h));
+    }
+    eval_fast(wv, &msg);
+}
+
 fn eval_config(wv: &WebView, settings: &Settings, toast: Option<&str>, silent: bool) {
     let mut cfg_val = serde_json::to_value(settings).unwrap_or(json!({}));
     if let (Some(obj), Some(t)) = (cfg_val.as_object_mut(), toast) {
         obj.insert("toast".to_string(), Value::String(t.to_string()));
     }
+    cfg_val["strings"] = settings.strings().clone();
     let payload = json!({ "silent": silent, "config": cfg_val });
     if let Ok(s) = serde_json::to_string(&payload) {
         let _ = wv.evaluate_script(&format!("window.__petConfig&&window.__petConfig({})", s));
@@ -204,7 +200,8 @@ fn eval_action(wv: &WebView, action: &str, payload: Option<Value>) {
 fn push_panel_state(wv: &WebView, settings: &Settings) {
     let st = json!({
         "settings": settings,
-        "monitors": platform::monitor_list_json(),
+        "strings": settings.strings(),
+        "monitors": platform::monitor_list_json(settings),
         "autoStart": config::get_autostart_enabled(),
         "vrmModels": config::list_vrm_models(),
     });
@@ -216,7 +213,8 @@ fn push_panel_state(wv: &WebView, settings: &Settings) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let allow_multi = args.iter().any(|a| a == "--multi");
-    let show_panel_on_start = args.iter().any(|a| a == "--show-panel");
+    let show_panel_on_start = args.iter().any(|a| a == "--show-panel")
+        || (!allow_multi && !args.iter().any(|a| a == "--hidden"));
 
     if !platform::acquire_single_instance(allow_multi) {
         return;
@@ -299,7 +297,7 @@ fn main() {
 
     // 2. QuickPanel popover window
     let mut pn_builder = WindowBuilder::new()
-        .with_title("Cat Cursor Pet — Điều khiển nhanh")
+        .with_title(settings.text("panel"))
         .with_transparent(true)
         .with_decorations(false)
         .with_always_on_top(true)
@@ -354,7 +352,7 @@ fn main() {
     // 3. System Tray / macOS Menu Bar Icon
     let (menu, mut menu_ids) = build_tray_menu(&settings);
     let tray: Option<TrayIcon> = TrayIconBuilder::new()
-        .with_tooltip("Cat Cursor Pet (Rust) — Nhấp mở bảng điều khiển")
+        .with_tooltip(settings.text("tip"))
         .with_icon(load_tray_icon(&settings.coat))
         .with_menu(Box::new(menu))
         .build()
@@ -368,10 +366,15 @@ fn main() {
     let mut dragging_left = false;
     let mut panel_opened_at = Instant::now();
     // Re-detect resolution / monitor plug / taskbar changes every few seconds (cheap EnumDisplayMonitors).
-    let mut last_bounds_check = Instant::now();
+    let mut last_monitors = platform::get_monitors_sorted();
+    let mut next_check = Instant::now() + Duration::from_secs(2);
 
     let show_quick_panel = |panel_win: &Window, panel_wv: &WebView, settings: &Settings, opened_at: &mut Instant| {
-        platform::position_quick_panel(panel_win);
+        // Keep the last position until the title bar is no longer reachable.
+        let r = platform::get_window_rect(panel_win);
+        if !platform::get_monitors_sorted().iter().any(|m| m.work.contains(r.x + r.w / 2, r.y + 20)) {
+            platform::position_quick_panel(panel_win);
+        }
         // Make the WebView exactly fill the panel window (otherwise it can overflow right/bottom and get clipped).
         let inner = panel_win.inner_size();
         let _ = panel_wv.set_bounds(wry::Rect {
@@ -379,9 +382,15 @@ fn main() {
             size: wry::dpi::PhysicalSize::new(inner.width, inner.height).into(),
         });
         panel_win.set_visible(true);
+        input_hook::set_panel_rect(Some(platform::get_window_rect(panel_win)));
         panel_win.set_focus();
         push_panel_state(panel_wv, settings);
         *opened_at = Instant::now();
+    };
+
+    let hide_quick_panel = |panel_win: &Window| {
+        panel_win.set_visible(false);
+        input_hook::set_panel_rect(None);
     };
 
     let apply_bounds = |overlay_win: &Window, overlay_wv: &WebView, settings: &Settings, target_bounds: &mut RectPx, current_bounds: &mut RectPx, pet_ready: bool, log_path: &PathBuf| {
@@ -394,13 +403,24 @@ fn main() {
         let actual = platform::get_window_rect(overlay_win);
         *current_bounds = actual;
         if pet_ready {
-            eval_fast(overlay_wv, &format!("b:{},{},{},{}", actual.x, actual.y, actual.w, actual.h));
+            send_layout(overlay_wv, actual);
         }
         log_line(log_path, &format!("Applied overlay bounds: target={:?} actual={:?}", target, actual));
     };
 
     event_loop.run(move |event, _, control_flow| {
-        *control_flow = ControlFlow::Wait;
+        if Instant::now() >= next_check {
+            next_check = Instant::now() + Duration::from_secs(2);
+            let monitors = platform::get_monitors_sorted();
+            // Moving a taskbar or rearranging displays can leave the outer rectangle unchanged.
+            if pet_ready && monitors != last_monitors {
+                last_monitors = monitors;
+                reapply_budget = 3;
+                apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, true, &log_path);
+                push_panel_state(&panel_wv, &settings);
+            }
+        }
+        *control_flow = ControlFlow::WaitUntil(next_check);
 
         let apply_patch = |patch: &Value,
                            toast: Option<String>,
@@ -422,7 +442,11 @@ fn main() {
                 settings.hotkey_modifier == "ctrl_alt",
             );
 
+            if patch.get("language").is_some() {
+                panel_win.set_title(settings.text("panel"));
+            }
             if let Some(tr) = tray {
+                let _ = tr.set_tooltip(Some(settings.text("tip")));
                 if settings.coat != prev_coat {
                     let _ = tr.set_icon(Some(load_tray_icon(&settings.coat)));
                 }
@@ -453,24 +477,20 @@ fn main() {
                     if pet_ready { eval_action(overlay_wv, "tossYarn", None); }
                 }
                 6 => {
-                    let idx = COATS.iter().position(|c| c.key == settings.coat).unwrap_or(0);
+                    let idx = COATS.iter().position(|&c| c == settings.coat).unwrap_or(0);
                     let next = &COATS[(idx + 1) % COATS.len()];
-                    apply_patch(&json!({ "coat": next.key }), Some(format!("Đã đổi sang {}", next.label)), settings, tray, menu_ids, overlay_wv, panel_wv, pet_ready);
+                    apply_patch(&json!({ "coat": next }), Some(settings.text(next).to_string()), settings, tray, menu_ids, overlay_wv, panel_wv, pet_ready);
                 }
                 7 => {
                     let idx = MODES.iter().position(|&m| m == settings.mode).unwrap_or(0);
                     let next_mode = MODES[(idx + 1) % MODES.len()];
-                    let msg = match next_mode {
-                        "roam" => "Chế độ: Tự do đi dạo",
-                        "sleep" => "Chế độ: Ngủ ngoan Zzz",
-                        _ => "Chế độ: Chạy theo chuột",
-                    };
+                    let msg = settings.text(next_mode);
                     apply_patch(&json!({ "mode": next_mode }), Some(msg.to_string()), settings, tray, menu_ids, overlay_wv, panel_wv, pet_ready);
                 }
                 8 => { if pet_ready { eval_action(overlay_wv, "loading", None); } }
                 9 => {
                     let next_vis = !settings.visible;
-                    let msg = if next_vis { Some("Bé mèo quay lại rồi!".to_string()) } else { None };
+                    let msg = if next_vis { Some(settings.text("back").to_string()) } else { None };
                     apply_patch(&json!({ "visible": next_vis }), msg, settings, tray, menu_ids, overlay_wv, panel_wv, pet_ready);
                 }
                 _ => {}
@@ -484,8 +504,26 @@ fn main() {
                 ..
             } if window_id == panel_win_id => {
                 if panel_opened_at.elapsed().as_millis() > 400 {
-                    panel_win.set_visible(false);
+                    hide_quick_panel(&panel_win);
                 }
+            }
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::Moved(_),
+                ..
+            } if window_id == panel_win_id && panel_win.is_visible() => {
+                input_hook::set_panel_rect(Some(platform::get_window_rect(&panel_win)));
+            }
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::Resized(size),
+                ..
+            } if window_id == panel_win_id && panel_win.is_visible() => {
+                input_hook::set_panel_rect(Some(platform::get_window_rect(&panel_win)));
+                let _ = panel_wv.set_bounds(wry::Rect {
+                    position: wry::dpi::PhysicalPosition::new(0, 0).into(),
+                    size: wry::dpi::PhysicalSize::new(size.width, size.height).into(),
+                });
             }
             // Windows mixed-DPI: when the overlay crosses monitors, WM_DPICHANGED would SHRINK it to the
             // "suggested" size — that squeezed the whole playground into one corner. Keep our exact size.
@@ -511,7 +549,7 @@ fn main() {
                 if changed {
                     current_bounds = actual;
                     if pet_ready {
-                        eval_fast(&overlay_wv, &format!("b:{},{},{},{}", actual.x, actual.y, actual.w, actual.h));
+                        send_layout(&overlay_wv, actual);
                     }
                     let off_target = (actual.x - target_bounds.x).abs() > 2
                         || (actual.y - target_bounds.y).abs() > 2
@@ -526,16 +564,6 @@ fn main() {
             }
             Event::UserEvent(UserEvent::Hook(ev)) => match ev {
                 HookEvent::MouseMove(x, y) => {
-                    // Auto-follow resolution changes, monitor plug/unplug & taskbar changes.
-                    if pet_ready && !dragging_left && last_bounds_check.elapsed().as_millis() > 3000 {
-                        last_bounds_check = Instant::now();
-                        let fresh = platform::compute_target_bounds(settings.monitor_index);
-                        if fresh.x != target_bounds.x || fresh.y != target_bounds.y || fresh.w != target_bounds.w || fresh.h != target_bounds.h {
-                            log_line(&log_path, &format!("Display layout changed: {:?} -> {:?}", target_bounds, fresh));
-                            reapply_budget = 3;
-                            apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, pet_ready, &log_path);
-                        }
-                    }
                     // macOS: one NSWindow can't span displays, so hop the playground to whichever
                     // display the cursor enters (only in "All monitors" mode).
                     #[cfg(target_os = "macos")]
@@ -612,7 +640,7 @@ fn main() {
                             reapply_budget = 3;
                             apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, true, &log_path);
                             let mod_txt = if settings.hotkey_modifier == "ctrl_alt" { "Ctrl+Alt" } else { "Ctrl" };
-                            let toast = format!("Meow! (Rust Native) Dùng {}+1..9 hoặc bấm icon mèo", mod_txt);
+                            let toast = format!("{} {}+1–9 {}", settings.text("act1"), mod_txt, settings.text("welcome"));
                             eval_config(&overlay_wv, &settings, Some(&toast), false);
                             if let Some((cx, cy)) = platform::get_cursor_pos() {
                                 eval_fast(&overlay_wv, &format!("m:{},{}", cx, cy));
@@ -665,20 +693,13 @@ fn main() {
                         }
                         Some("update") => {
                             if let Some(patch) = v.get("patch") {
-                                let mut toast: Option<String> = None;
-                                if let Some(c) = patch.get("coat").and_then(|x| x.as_str()) {
-                                    if let Some(found) = COATS.iter().find(|k| k.key == c) {
-                                        toast = Some(format!("Đã đổi sang {}", found.label));
-                                    }
-                                } else if let Some(m) = patch.get("mode").and_then(|x| x.as_str()) {
-                                    toast = Some(match m {
-                                        "roam" => "Chế độ: Tự do đi dạo".to_string(),
-                                        "sleep" => "Chế độ: Ngủ ngoan Zzz".to_string(),
-                                        _ => "Chế độ: Chạy theo chuột".to_string(),
-                                    });
-                                } else if let Some(sc) = patch.get("scale").and_then(|x| x.as_f64()) {
-                                    toast = Some(format!("Kích thước: {}%", (sc * 100.0).round()));
-                                }
+                                let toast = if let Some(key) = patch.get("coat").or_else(|| patch.get("mode")).and_then(Value::as_str) {
+                                    Some(settings.text(key).to_string())
+                                } else {
+                                    patch.get("scale").and_then(Value::as_f64).map(|sc| {
+                                        format!("{} {}%", settings.text("size"), (sc * 100.0).round())
+                                    })
+                                };
                                 apply_patch(patch, toast, &mut settings, &tray, &mut menu_ids, &overlay_wv, &panel_wv, pet_ready);
                             }
                         }
@@ -689,9 +710,9 @@ fn main() {
                                 reapply_budget = 3;
                                 apply_bounds(&overlay_win, &overlay_wv, &settings, &mut target_bounds, &mut current_bounds, pet_ready, &log_path);
                                 let msg = if idx == 0 {
-                                    "Hiển thị trên tất cả màn hình".to_string()
+                                    settings.text("all").to_string()
                                 } else {
-                                    format!("Chuyển sang Màn hình {}", idx)
+                                    format!("{} {}", settings.text("monitor"), idx)
                                 };
                                 if pet_ready { eval_config(&overlay_wv, &settings, Some(&msg), false); }
                                 push_panel_state(&panel_wv, &settings);
@@ -702,13 +723,14 @@ fn main() {
                                 config::set_autostart_enabled(en);
                                 if pet_ready {
                                     eval_action(&overlay_wv, "toast", Some(json!({
-                                        "text": if en { "Đã bật khởi động cùng máy" } else { "Đã tắt khởi động cùng máy" }
+                                        "text": settings.text(if en { "autoOn" } else { "autoOff" })
                                     })));
                                 }
                                 push_panel_state(&panel_wv, &settings);
                             }
                         }
-                        Some("hide") => panel_win.set_visible(false),
+                        Some("drag") => platform::drag_panel(&panel_win),
+                        Some("hide") => hide_quick_panel(&panel_win),
                         Some("extra") => {
                             if let Ok(exe) = std::env::current_exe() {
                                 let _ = Command::new(exe).arg("--multi").spawn();
@@ -724,7 +746,7 @@ fn main() {
             }
             Event::UserEvent(UserEvent::TrayClick) => {
                 if panel_win.is_visible() {
-                    panel_win.set_visible(false);
+                    hide_quick_panel(&panel_win);
                 } else {
                     show_quick_panel(&panel_win, &panel_wv, &settings, &mut panel_opened_at);
                 }

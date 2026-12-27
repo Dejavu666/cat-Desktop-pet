@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RectPx {
     pub x: i32,
     pub y: i32,
@@ -10,7 +10,7 @@ pub struct RectPx {
     pub h: i32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MonitorRect {
     pub is_primary: bool,
     pub bounds: RectPx,
@@ -92,14 +92,14 @@ pub fn compute_target_bounds(monitor_index: usize) -> RectPx {
     }
 }
 
-pub fn monitor_list_json() -> Value {
+pub fn monitor_list_json(settings: &crate::config::Settings) -> Value {
     let mons = get_monitors_sorted();
-    let mut arr = vec![json!({ "index": 0, "label": "Tất cả màn hình (Ghép ngang)" })];
+    let mut arr = vec![json!({ "index": 0, "label": settings.text("all") })];
     for (i, m) in mons.iter().enumerate() {
-        let tag = if m.is_primary { " (Chính)" } else { "" };
+        let tag = if m.is_primary { format!(" ({})", settings.text("primary")) } else { String::new() };
         arr.push(json!({
             "index": i + 1,
-            "label": format!("Màn hình {}{} — {}×{}", i + 1, tag, m.bounds.w, m.bounds.h),
+            "label": format!("{} {}{} — {}×{}", settings.text("monitor"), i + 1, tag, m.bounds.w, m.bounds.h),
         }));
     }
     Value::Array(arr)
@@ -285,6 +285,23 @@ mod imp {
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
+        }
+    }
+
+    pub fn drag_panel(panel_win: &Window) {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, ReleaseCapture, VK_LBUTTON};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, HTCAPTION, WM_NCLBUTTONDOWN};
+
+        if let Some((x, y)) = get_cursor_pos() {
+            // Pack signed screen coordinates by value, including monitors left of or above primary.
+            let pos = (x as u16 as u32) | ((y as u16 as u32) << 16);
+            unsafe {
+                // A quick click can already be over by the time WebView2 delivers the IPC.
+                if GetAsyncKeyState(VK_LBUTTON as i32) < 0 {
+                    ReleaseCapture();
+                    PostMessageW(panel_win.hwnd() as HWND, WM_NCLBUTTONDOWN, HTCAPTION as usize, pos as LPARAM);
+                }
+            }
         }
     }
 
@@ -589,6 +606,10 @@ mod imp {
         }
     }
 
+    pub fn drag_panel(panel_win: &Window) {
+        let _ = panel_win.drag_window();
+    }
+
     pub fn configure_panel_styles(panel_win: &Window) {
         unsafe {
             let ns_win = panel_win.ns_window() as *mut c_void;
@@ -632,7 +653,7 @@ mod imp {
 }
 
 pub use imp::{
-    acquire_single_instance, apply_overlay_styles, configure_panel_styles, ensure_overlay_highest,
+    acquire_single_instance, apply_overlay_styles, configure_panel_styles, drag_panel, ensure_overlay_highest,
     get_cursor_pos, get_monitors_sorted, get_window_rect, init_app_env, position_quick_panel,
     set_overlay_drag_level, set_window_rect,
 };

@@ -1,0 +1,27 @@
+CAT CURSOR PET
+
+Bahasa Indonesia
+
+1. Tutup versi lama lewat ikon kucing sebelum menjalankan versi ini.
+   Windows — Ekstrak seluruh ZIP dan buka CatCursorPet.exe.
+   macOS — Pindahkan CatCursorPet.app ke Applications. Aktifkan izin
+   Accessibility untuk interaksi mouse dan pintasan global.
+2. Seret judul panel di dekat titik hijau untuk memindahkannya.
+   Klik × untuk menutup panel. Klik ikon kucing untuk membukanya lagi.
+3. Pilih Bahasa untuk beralih antara bahasa Indonesia dan Inggris.
+4. Seret bola benang dengan tombol kiri atau klik kanan untuk menyentilnya.
+   Ctrl+5 melempar bola baru di dekat kursor. Ctrl+9 menyembunyikan atau
+   menampilkan kucing. Pilih Keluar untuk menutup aplikasi.
+
+English
+
+1. Exit any older instance from its tray or menu bar icon.
+   Windows — Extract the entire ZIP and run CatCursorPet.exe.
+   macOS — Move CatCursorPet.app to Applications and grant Accessibility
+   permission for global shortcuts and mouse interactions.
+2. Drag the panel header to move it. Click × to close the panel.
+   Click the cat icon to reopen it.
+3. Choose Bahasa → English. The main instance remembers your choice.
+4. Drag the yarn with the left button or right-click to kick it.
+   Ctrl+5 tosses a new ball near your cursor. Ctrl+9 toggles visibility.
+   Choose Quit to exit the application.

@@ -105,24 +105,7 @@ mkdir -p "$DMG_STAGE"
 cp -R "$APP_BUNDLE" "$DMG_STAGE/"
 ln -s /Applications "$DMG_STAGE/Applications"
 
-cat > "$DMG_STAGE/HUONG_DAN_MACBOOK_M4.txt" << 'EOF'
-======================================================
-  CAT CURSOR PET — MACBOOK APPLE SILICON (M1–M4)
-======================================================
-
-1. CAI DAT:
-   - Keo "CatCursorPet.app" tha vao thu muc "Applications".
-   - Lan dau mo: Chuot phai -> Open (hoac System Settings -> Privacy & Security -> Open Anyway).
-   - Cap quyen Accessibility 1 lan duy nhat (System Settings -> Privacy & Security -> Accessibility -> bat CatCursorPet)
-     de be meo bat duoc click, keo file, cuon trackpad va phim tat Ctrl+1..9.
-
-2. DIEU KHIEN NHANH:
-   - Bam icon chu meo tren thanh Menu Bar goc tren ben phai de chon 12 be meo 3D,
-     chinh kich thuoc, bat am thanh, chon da man hinh...
-   - Keo tha qua bong len bang chuot trai (khong click nham cua so ben duoi).
-   - Nhan giu chuot trai keo file/thu muc: be meo vuon nguoi om keo theo!
-   - Phim tat toan cuc: Ctrl + 1..9 (Meow, Gu tim, Chong mat, Vuon vai, Nem len, Doi meo, Doi mode, Loading, An/Hien).
-EOF
+cp "$ROOT_DIR/PANDUAN.txt" "$ROOT_DIR/LICENSE" "$DMG_STAGE/"
 
 hdiutil create -volname "Cat Cursor Pet (M4)" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH" >/dev/null
 rm -rf "$DMG_STAGE"

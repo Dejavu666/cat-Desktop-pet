@@ -5,24 +5,15 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub struct CoatInfo {
-    pub key: &'static str,
-    pub label: &'static str,
-}
+use std::sync::LazyLock;
 
-pub const COATS: &[CoatInfo] = &[
-    CoatInfo { key: "kitsune", label: "Hồ Ly Song Đuôi (3D Mới)" },
-    CoatInfo { key: "mochi", label: "Mochi Tai Cụp (3D Mới)" },
-    CoatInfo { key: "calico", label: "Tam Thể Đuôi Cụt (3D Mới)" },
-    CoatInfo { key: "ragdoll", label: "Ragdoll Bờm Bông (3D Mới)" },
-    CoatInfo { key: "shorthair", label: "Anh Lông Ngắn Béo (3D Mới)" },
-    CoatInfo { key: "galaxy", label: "Đêm Sao Tai Dài (3D Mới)" },
-    CoatInfo { key: "black", label: "Mèo Đen (Gốc)" },
-    CoatInfo { key: "orange", label: "Mèo Cam Vằn (Gốc)" },
-    CoatInfo { key: "white", label: "Mèo Trắng Tuyết (Gốc)" },
-    CoatInfo { key: "grey", label: "Mèo Xám Khói (Gốc)" },
-    CoatInfo { key: "cream", label: "Mèo Kem Sữa (Gốc)" },
-    CoatInfo { key: "tuxedo", label: "Quý Tộc Tuxedo (Gốc)" },
+static LOCALES: LazyLock<serde_json::Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../electron/locales.json")).expect("Invalid UI translations")
+});
+
+pub const COATS: &[&str] = &[
+    "kitsune", "mochi", "calico", "ragdoll", "shorthair", "galaxy",
+    "black", "orange", "white", "grey", "cream", "tuxedo",
 ];
 
 pub const MODES: &[&str] = &["follow", "roam", "sleep"];
@@ -30,6 +21,7 @@ pub const MODES: &[&str] = &["follow", "roam", "sleep"];
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
+    pub language: String,
     pub coat: String,
     pub scale: f64,
     pub sound: bool,
@@ -56,6 +48,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: "id".to_string(),
             coat: "kitsune".to_string(),
             scale: 0.85,
             sound: true,
@@ -81,10 +74,21 @@ impl Default for Settings {
 }
 
 impl Settings {
+    pub fn strings(&self) -> &'static serde_json::Value {
+        &LOCALES[if self.language == "en" { "en" } else { "id" }]
+    }
+
+    pub fn text(&self, key: &str) -> &'static str {
+        self.strings()[key].as_str().unwrap_or_default()
+    }
+
     pub fn apply_patch(&mut self, patch: &serde_json::Value) {
         if let Some(obj) = patch.as_object() {
+            if let Some(lang @ ("id" | "en")) = obj.get("language").and_then(|x| x.as_str()) {
+                self.language = lang.to_string();
+            }
             if let Some(v) = obj.get("coat").and_then(|x| x.as_str()) {
-                if COATS.iter().any(|c| c.key == v) {
+                if COATS.contains(&v) {
                     self.coat = v.to_string();
                 }
             }
@@ -249,7 +253,7 @@ pub fn set_autostart_enabled(enable: bool) -> bool {
         let val = to_wide(RUN_VALUE);
         let ok = if enable {
             if let Ok(exe) = std::env::current_exe() {
-                let cmd = format!("\"{}\"", exe.display());
+                let cmd = format!("\"{}\" --hidden", exe.display());
                 let w = to_wide(&cmd);
                 RegSetValueExW(
                     hkey,
@@ -310,6 +314,7 @@ pub fn set_autostart_enabled(enable: bool) -> bool {
   <key>ProgramArguments</key>
   <array>
     <string>{}</string>
+    <string>--hidden</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
@@ -319,4 +324,20 @@ pub fn set_autostart_enabled(enable: bool) -> bool {
         exe.display()
     );
     fs::write(&plist_path, plist).is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_settings_default_to_indonesian_and_english_round_trips() {
+        let mut s: Settings = serde_json::from_str(r#"{"coat":"orange"}"#).unwrap();
+        assert_eq!(s.text("language"), "Bahasa");
+        s.apply_patch(&serde_json::json!({"language":"en"}));
+        s.apply_patch(&serde_json::json!({"language":"unknown"}));
+        let restored: Settings = serde_json::from_value(serde_json::to_value(s).unwrap()).unwrap();
+        assert_eq!(restored.text("language"), "Language");
+        assert_eq!(restored.coat, "orange");
+    }
 }

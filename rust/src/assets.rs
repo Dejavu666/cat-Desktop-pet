@@ -65,6 +65,7 @@ const PANEL_SHIM_TAG: &str = r#"<script>
     updateConfig: (patch) => post({ t: 'update', patch }),
     selectMonitor: (index) => post({ t: 'monitor', index }),
     setAutoStart: (enabled) => post({ t: 'autostart', enabled }),
+    startDrag: () => post({ t: 'drag' }),
     hidePanel: () => post({ t: 'hide' }),
     spawnExtra: () => post({ t: 'extra' }),
     quitApp: () => post({ t: 'quit' }),

@@ -56,7 +56,10 @@ function log(msg) {
   } catch (_) {}
 }
 
+const locales = require('./locales.json');
+const strings = () => settings.language === 'en' ? locales.en : locales.id;
 const DEFAULT_SETTINGS = {
+  language: 'id',
   coat: 'kitsune',
   scale: 1.0,
   sound: true,
@@ -78,18 +81,18 @@ const DEFAULT_SETTINGS = {
 };
 
 const COATS = [
-  { key: 'kitsune', label: 'Hồ Ly Song Đuôi (3D Mới)' },
-  { key: 'mochi', label: 'Mochi Tai Cụp (3D Mới)' },
-  { key: 'calico', label: 'Tam Thể Đuôi Cụt (3D Mới)' },
-  { key: 'ragdoll', label: 'Ragdoll Bờm Bông (3D Mới)' },
-  { key: 'shorthair', label: 'Anh Lông Ngắn Béo (3D Mới)' },
-  { key: 'galaxy', label: 'Đêm Sao Tai Dài (3D Mới)' },
-  { key: 'black', label: 'Mèo Đen (Gốc)' },
-  { key: 'orange', label: 'Mèo Cam Vằn (Gốc)' },
-  { key: 'white', label: 'Mèo Trắng Tuyết (Gốc)' },
-  { key: 'grey', label: 'Mèo Xám Khói (Gốc)' },
-  { key: 'cream', label: 'Mèo Kem Sữa (Gốc)' },
-  { key: 'tuxedo', label: 'Quý Tộc Tuxedo (Gốc)' },
+  'kitsune',
+  'mochi',
+  'calico',
+  'ragdoll',
+  'shorthair',
+  'galaxy',
+  'black',
+  'orange',
+  'white',
+  'grey',
+  'cream',
+  'tuxedo',
 ];
 const MODES = ['follow', 'roam', 'sleep'];
 
@@ -146,12 +149,12 @@ function getDisplaysSorted() {
 function getMonitorListForUI() {
   const displays = getDisplaysSorted();
   const primary = screen.getPrimaryDisplay();
-  const items = [{ index: 0, label: 'Tất cả màn hình (Ghép ngang)' }];
+  const items = [{ index: 0, label: strings().all }];
   displays.forEach((d, idx) => {
-    const tag = d.id === primary.id ? ' (Chính)' : '';
+    const tag = d.id === primary.id ? ` (${strings().primary})` : '';
     items.push({
       index: idx + 1,
-      label: `Màn hình ${idx + 1}${tag} — ${d.bounds.width}×${d.bounds.height}`,
+      label: `${strings().monitor} ${idx + 1}${tag} — ${d.bounds.width}×${d.bounds.height}`,
     });
   });
   return items;
@@ -194,8 +197,14 @@ function applyOverlayBounds() {
   currentBounds = overlayWin.getBounds();
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   overlayWin.setIgnoreMouseEvents(true);
-  sendFast(`b:${currentBounds.x},${currentBounds.y},${currentBounds.width},${currentBounds.height}`);
+  sendLayout();
   log(`Applied overlay DIP bounds: target=${JSON.stringify(target)} actual=${JSON.stringify(currentBounds)}`);
+}
+
+function sendLayout() {
+  const rect = ({ x, y, width, height }) => [x, y, width, height];
+  const work = getDisplaysSorted().flatMap((d) => rect(d.workArea));
+  sendFast('b:' + [...rect(currentBounds), ...work].join(','));
 }
 
 function sendFast(str) {
@@ -207,7 +216,7 @@ function syncConfigToPet(toast, silent = false) {
   if (!petReady || !overlayWin || overlayWin.isDestroyed()) return;
   overlayWin.webContents.send('pet-config', {
     silent,
-    config: { ...settings, toast },
+    config: { ...settings, strings: strings(), toast },
   });
 }
 
@@ -234,7 +243,7 @@ function getAutoStartEnabled() {
   try {
     return !!app.getLoginItemSettings({
       path: process.execPath,
-      args: IS_PORTABLE ? [] : [__dirname],
+      args: IS_PORTABLE ? ['--hidden'] : [__dirname, '--hidden'],
     }).openAtLogin;
   } catch (_) {
     return false;
@@ -246,9 +255,9 @@ function setAutoStartEnabled(enable) {
     app.setLoginItemSettings({
       openAtLogin: !!enable,
       path: process.execPath,
-      args: IS_PORTABLE ? [] : [__dirname],
+      args: IS_PORTABLE ? ['--hidden'] : [__dirname, '--hidden'],
     });
-    sendActionToPet('toast', { text: enable ? 'Đã bật khởi động cùng Windows' : 'Đã tắt khởi động cùng Windows' });
+    sendActionToPet('toast', { text: enable ? strings().autoOn : strings().autoOff });
   } catch (_) {}
   pushStateToPanel();
 }
@@ -257,6 +266,7 @@ function pushStateToPanel() {
   if (!panelWin || panelWin.isDestroyed()) return;
   panelWin.webContents.send('panel-state', {
     settings,
+    strings: strings(),
     monitors: getMonitorListForUI(),
     autoStart: getAutoStartEnabled(),
   });
@@ -264,28 +274,23 @@ function pushStateToPanel() {
 
 function rebuildTrayMenu() {
   if (!tray) return;
-  const statusText = !settings.visible
-    ? '○  Bé mèo đang ẩn'
-    : settings.mode === 'roam'
-      ? '●  Bé mèo đang tự đi dạo'
-      : settings.mode === 'sleep'
-        ? '●  Bé mèo đang ngủ Zzz'
-        : '●  Bé mèo đang thức';
-
+  const t = strings();
+  tray.setToolTip('Cat Cursor Pet — ' + t.tip);
+  const statusText = settings.visible ? t[settings.mode] : t.hidden;
   const mod = settings.hotkeyModifier === 'ctrl_alt' ? 'Ctrl+Alt+9' : 'Ctrl+9';
 
   const menu = Menu.buildFromTemplate([
     { label: statusText, enabled: false },
     { type: 'separator' },
-    { label: 'Mở bảng điều khiển nhanh (1–9)', click: () => showQuickPanel() },
-    { label: 'Ném cuộn len mới', click: () => triggerSkillDigit(5) },
-    { label: 'Đổi màu lông mèo', click: () => triggerSkillDigit(6) },
-    { label: 'Đổi chế độ (Theo chuột / Tự đi / Ngủ)', click: () => triggerSkillDigit(7) },
+    { label: t.panel, click: () => showQuickPanel() },
+    { label: t.act5, click: () => triggerSkillDigit(5) },
+    { label: t.act6, click: () => triggerSkillDigit(6) },
+    { label: t.act7, click: () => triggerSkillDigit(7) },
     { type: 'separator' },
-    { label: settings.visible ? `Ẩn bé mèo (${mod})` : `Hiện bé mèo (${mod})`, click: () => triggerSkillDigit(9) },
-    { label: 'Thả thêm 1 bé mèo (+1 Pet)', click: () => spawnExtraPet() },
+    { label: `${settings.visible ? t.hide : t.show} (${mod})`, click: () => triggerSkillDigit(9) },
+    { label: t.extra, click: () => spawnExtraPet() },
     { type: 'separator' },
-    { label: 'Tắt hẳn Cat Cursor Pet', click: () => quitAll() },
+    { label: t.quit, click: () => quitAll() },
   ]);
   tray.setContextMenu(menu);
 }
@@ -313,15 +318,15 @@ function triggerSkillDigit(digit) {
       rebuildTrayMenu();
       break;
     case 6: {
-      const idx = COATS.findIndex((c) => c.key === settings.coat);
+      const idx = COATS.indexOf(settings.coat);
       const next = COATS[(idx + 1) % COATS.length];
-      applySettingsPatch({ coat: next.key }, `Đã đổi sang ${next.label}`);
+      applySettingsPatch({ coat: next }, strings()[next]);
       break;
     }
     case 7: {
       const idx = MODES.indexOf(settings.mode);
       const nextMode = MODES[(idx + 1) % MODES.length];
-      const msg = nextMode === 'roam' ? 'Chế độ: Tự do đi dạo' : nextMode === 'sleep' ? 'Chế độ: Ngủ ngoan Zzz' : 'Chế độ: Chạy theo chuột';
+      const msg = strings()[nextMode];
       applySettingsPatch({ mode: nextMode }, msg);
       break;
     }
@@ -329,7 +334,7 @@ function triggerSkillDigit(digit) {
       sendActionToPet('loading');
       break;
     case 9:
-      applySettingsPatch({ visible: !settings.visible }, !settings.visible ? 'Bé mèo quay lại rồi!' : null);
+      applySettingsPatch({ visible: !settings.visible }, !settings.visible ? strings().back : null);
       break;
   }
 }
@@ -413,7 +418,7 @@ function createOverlayWindow() {
     overlayWin.showInactive();
     overlayWin.setIgnoreMouseEvents(true);
     overlayWin.setAlwaysOnTop(true, 'screen-saver');
-    sendFast(`b:${currentBounds.x},${currentBounds.y},${currentBounds.width},${currentBounds.height}`);
+    sendLayout();
     log(`Overlay window shown inactive & click-through. actualBounds=${JSON.stringify(currentBounds)}`);
   });
 }
@@ -450,8 +455,12 @@ function showQuickPanel() {
   const [w, h] = panelWin.getSize();
   const x = Math.max(area.x + 8, area.x + area.width - w - 12);
   const y = Math.max(area.y + 8, area.y + area.height - h - 12);
+  const [px, py] = panelWin.getPosition();
+  if (!panelOpenedAt || !getDisplaysSorted().some(({ workArea: a }) =>
+    px + w / 2 >= a.x && px + w / 2 < a.x + a.width && py + 20 >= a.y && py + 20 < a.y + a.height)) {
+    panelWin.setPosition(Math.round(x), Math.round(y), false);
+  }
   panelOpenedAt = Date.now();
-  panelWin.setPosition(Math.round(x), Math.round(y), false);
   pushStateToPanel();
   panelWin.show();
   panelWin.focus();
@@ -579,11 +588,12 @@ function quitAll() {
 ipcMain.on('pet-ready', () => {
   petReady = true;
   log('Electron WebContents reported PET READY!');
-  sendFast(`b:${currentBounds.x},${currentBounds.y},${currentBounds.width},${currentBounds.height}`);
+  sendLayout();
   const mod = settings.hotkeyModifier === 'ctrl_alt' ? 'Ctrl+Alt' : 'Ctrl';
-  syncConfigToPet(`Meow! Dùng ${mod}+1..9 hoặc bấm icon mèo ở khay ^`);
+  syncConfigToPet(`${strings().act1} ${mod}+1–9 ${strings().welcome}`);
   const cur = screen.getCursorScreenPoint();
   sendFast(`m:${Math.round(cur.x)},${Math.round(cur.y)}`);
+  if (!ALLOW_MULTI && !SNAP_MODE && !process.argv.includes('--hidden')) showQuickPanel();
   if (SNAP_MODE) {
     runVisualSelfCheck();
   }
@@ -605,6 +615,7 @@ ipcMain.on('pet-yarn-hitbox', (_e, lx, ly, lr) => {
 
 ipcMain.handle('panel-get-state', () => ({
   settings,
+  strings: strings(),
   monitors: getMonitorListForUI(),
   autoStart: getAutoStartEnabled(),
 }));
@@ -613,12 +624,11 @@ ipcMain.on('panel-digit', (_e, digit) => triggerSkillDigit(digit));
 ipcMain.on('panel-update', (_e, patch) => {
   let toast = null;
   if (patch.coat) {
-    const found = COATS.find((c) => c.key === patch.coat);
-    toast = found ? `Đã đổi sang ${found.label}` : null;
+    toast = strings()[patch.coat];
   } else if (patch.mode) {
-    toast = patch.mode === 'roam' ? 'Chế độ: Tự do đi dạo' : patch.mode === 'sleep' ? 'Chế độ: Ngủ ngoan Zzz' : 'Chế độ: Chạy theo chuột';
+    toast = strings()[patch.mode];
   } else if (patch.scale) {
-    toast = `Kích thước: ${Math.round(patch.scale * 100)}%`;
+    toast = `${strings().size} ${Math.round(patch.scale * 100)}%`;
   }
   applySettingsPatch(patch, toast);
 });
@@ -626,7 +636,7 @@ ipcMain.on('panel-monitor', (_e, idx) => {
   settings.monitorIndex = idx;
   saveSettings(settings);
   applyOverlayBounds();
-  syncConfigToPet(idx === 0 ? 'Hiển thị trên tất cả màn hình' : `Chuyển sang Màn hình ${idx}`);
+  syncConfigToPet(idx === 0 ? strings().all : `${strings().monitor} ${idx}`);
   pushStateToPanel();
 });
 ipcMain.on('panel-autostart', (_e, enabled) => setAutoStartEnabled(enabled));
@@ -636,7 +646,7 @@ ipcMain.on('panel-quit', () => quitAll());
 
 app.on('second-instance', () => {
   log('Second instance launched -> waking QuickPanel & showing cat.');
-  if (!settings.visible) applySettingsPatch({ visible: true }, 'Bé mèo đây rồi!');
+  if (!settings.visible) applySettingsPatch({ visible: true }, strings().back);
   showQuickPanel();
 });
 
@@ -648,7 +658,6 @@ app.whenReady().then(() => {
   createQuickPanel();
 
   tray = new Tray(getTrayIcon(settings.coat));
-  tray.setToolTip('Cat Cursor Pet — Nhấp trái mở bảng điều khiển, chuột phải mở menu');
   rebuildTrayMenu();
   tray.on('click', () => {
     if (panelWin && !panelWin.isDestroyed() && panelWin.isVisible()) {
